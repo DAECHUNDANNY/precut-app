@@ -148,6 +148,16 @@ summary{font-size:12px;color:#667}
 .marks{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:15px;color:#667;min-height:24px}.marks .ok{color:#1d6b3a;font-weight:800}
 .sact{min-height:52px;margin-top:8px}.sact p{margin:4px 0 0;font-size:14.5px;color:#8a4b00}.sact .retry{width:100%;height:48px;border:0;border-radius:12px;background:#14213d;color:#fff;font-weight:800;font-size:17px}
 .why{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14.5px}.why button{height:44px;padding:0 14px;border:2px solid #14213d;border-radius:10px;background:#fff;color:#14213d;font-weight:700}.why button.on{background:#14213d;color:#fff}
+.bsrow button.bsq{min-width:56px;height:44px;border:2px dashed #9aa4b8;border-radius:10px;background:#fff;font-size:19px;font-weight:800;color:#14213d}
+#upov{position:fixed;inset:0;z-index:30;background:#0d1730;color:#fff;display:flex;flex-direction:column;align-items:center;padding:7vh 22px 24px;text-align:center;overflow:auto}
+#upov h2{margin:18px 0 10px;font-size:30px}#upov p{font-size:18px;line-height:1.55;margin:12px 0}#upov small{color:#aeb8d0;font-size:14px;margin-top:10px}
+.upspin{flex:none;width:110px;height:110px;border-radius:50%;border:14px solid rgba(255,255,255,.16);border-top-color:#ffb000;border-right-color:#ffb000;animation:upr .9s linear infinite}@keyframes upr{to{transform:rotate(360deg)}}
+.upwarn{background:#e8590c;font-size:26px;font-weight:900;border-radius:14px;padding:10px 26px;animation:upb 1.2s ease-in-out infinite}@keyframes upb{50%{transform:scale(1.06)}}
+.upbar{width:100%;max-width:360px;height:12px;border-radius:6px;background:rgba(255,255,255,.16);overflow:hidden}.upbar span{display:block;height:100%;background:#ffb000;transition:width .4s}
+.uplist{list-style:none;margin:14px 0 0;padding:0;width:100%;max-width:360px}.uplist li{display:flex;align-items:center;gap:10px;font-size:19px;padding:9px 4px;border-bottom:1px solid rgba(255,255,255,.12);color:#aeb8d0}.uplist li i{width:26px;height:26px;border-radius:50%;border:2px solid currentColor;font-style:normal;font-size:16px;line-height:22px}.uplist li em{margin-left:auto;font-style:normal;font-size:15px}.uplist li.now{color:#ffb000;font-weight:800}.uplist li.ok{color:#5fe39a;font-weight:800}
+.upmark{flex:none;width:120px;height:120px;border-radius:50%;background:#1d8f50;font-size:74px;font-weight:900;line-height:120px}#upov.fail .upmark{background:#c8102e}#upov.ok{background:#0f3d27}
+#upov button{margin-top:14px;min-height:48px;width:100%;max-width:360px;border:2px solid rgba(255,255,255,.5);border-radius:12px;background:transparent;color:#fff;font-size:16px;font-weight:700}#upov button.upbig{min-height:64px;border:0;background:#fff;color:#14213d;font-size:22px;font-weight:900}#upov [hidden]{display:none}
+.card.notup{background:#fdecee;border:2px solid #c8102e;color:#8f0b20}.card.notup button{display:flex;justify-content:space-between;gap:8px;align-items:center;width:100%;min-height:52px;margin-top:8px;border:0;border-radius:10px;background:#c8102e;color:#fff;font-weight:800;font-size:16px;padding:6px 14px;text-align:left}.card.notup em{font-style:normal;white-space:nowrap}
 #emg{margin:0 12px 10px;border:1px solid #cfd4e0;border-radius:12px;background:#fff}#emg summary{min-height:48px;display:flex;align-items:center;padding:0 12px;font-weight:700;color:#8a4b00}
 .emgbtns{display:flex;gap:8px;padding:0 12px}.emgbtns button{flex:1;min-height:52px;border:2px solid #14213d;border-radius:12px;background:#fff;color:#14213d;font-weight:800;font-size:15px}.emgbtns button:disabled{border-color:#c4c9d3;color:#9aa1b1}
 #emg p{margin:8px 12px 12px;font-size:14px;color:#556}#pbar button:disabled{background:#8a93a8;color:#fff}
@@ -2137,6 +2147,8 @@ function home() {
   if (/KAKAOTALK/i.test(navigator.userAgent)) h += `<div class="warn"><b>카카오톡 안에서 열려 있어 파일 첨부가 안 될 수 있습니다.</b><div class="chips"><button data-a="chrome">크롬으로 열기</button></div></div>`;
   if (lastError) h += `<div class="warn"><b>파일을 읽지 못했습니다</b><br>${esc(lastError)}<br><small>이 화면을 캡처해서 보내 주세요.</small></div>`;
   if (!canSave) h += '<div class="warn">이 방식으로 열면 작업이 저장되지 않습니다. 창을 닫기 전에 PDF 를 저장하세요.</div>';
+  const notUp = DRIVE_URL ? Object.values(jobs).filter(j => j.sent?.sig && !j.sent.complete) : [];
+  if (notUp.length) h += `<div class="card notup"><b>⚠ 본사에 아직 안 올라간 건 ${notUp.length}개</b>${notUp.slice(-4).reverse().map(j => `<button data-a="reup" data-id="${esc(j.id)}"><span>${esc(jobName(j))}</span><em>지금 올리기 →</em></button>`).join('')}</div>`;
   const mine = Object.values(jobs).filter(j => j.buyer === buyer);
   if (mine.length) h += `<div class="card" style="border:2px solid #1d6b3a;margin:0 0 10px"><div style="font-weight:800;font-size:17px;margin-bottom:8px">📂 저장된 작업 · 이어서 하기</div><div class="list">${mine.slice(-6).reverse().map(j=>`<div style="display:flex;gap:6px;align-items:stretch"><button data-a="resume" data-id="${esc(j.id)}" style="flex:1"><b>${esc(jobName(j))}</b>${j.ship ? shipLine(j.ship) : ''}<span>${esc(j.week||'')} · ${esc(j.dest||'')}</span></button><button data-a="deljob" data-id="${esc(j.id)}" aria-label="삭제" style="width:64px;flex:none;border:2px solid #c92a2a;background:#fff;color:#c92a2a;border-radius:12px;font-weight:800;font-size:14px">삭제</button></div>`).join('')}</div></div>`;
   const older = oldJobs();
@@ -2160,7 +2172,7 @@ function home() {
         n++;
         const key = `${gi}|${o}`;
         h += `<button data-a="${picking && !g.drop ? 'pick' : 'open'}" data-g="${gi}" data-o="${esc(o)}" data-k="${esc(key)}" class="${picking?.includes(key) ? 'picked' : ''} ${Weekly.ship(g).past ? 'past' : ''}" ${picking && g.drop ? 'disabled style="opacity:.4"' : ''}><span class="badge ${g.drop?'drop':''}">${g.drop?'드롭십':/에어|AIR|FEDEX/i.test(g.label)?'에어':'본선적'}</span>
-          <b>${esc(g.drop ? who(g.label) || g.dest : o)}</b>${shipLine(g)}<span>${esc(g.drop ? o : info(buyer, g.rows.find(r=>r.order===o).kind).code || who(g.label))} · ${esc(g.dest)}${mine.some(j=>j.key===jobKey(g,o))?' · 작업 기록 있음':''}</span></button>`;
+          <b>${esc(g.drop ? who(g.label) || g.dest : o)}</b>${shipLine(g)}<span>${esc([g.drop ? o : info(buyer, g.rows.find(r=>r.order===o).kind).code || who(g.label), g.dest].filter(Boolean).join(' · '))}${mine.some(j=>j.key===jobKey(g,o))?' · 작업 기록 있음':''}</span></button>`;
       });
     });
     h += n ? '</div>' : `</div><div class="card">이 주차에는 ${BUYERS[buyer]} 건이 없습니다. 다른 주차를 고르세요.</div>`;
@@ -2499,7 +2511,7 @@ document.addEventListener('click', e => {
   if (a === 'order') tab = Math.max(0, job.items.findIndex(x => x.order === b.dataset.o));
   if (a === 'next') { tab = (tab + 1) % job.items.length; if (job.orders && job.items[tab].order !== it.order) toast(`다음 구좌 ${job.items[tab].order}`); }
   if (a === 'acc') { const n = ask('남은 부자재를 담은 추가 카톤 수 (없으면 0)', job.acc || ''); if (n === null) return; job.acc = +n.replace(/\D/g, '') || 0; save(); return render(); }
-  if (a === 'more') { const s = $('#setup'); s.hidden = !s.hidden; setupOpen = !s.hidden; if (setupOpen) s.scrollIntoView({behavior:'smooth'}); return; }
+  if (a === 'more') { const s = $('#setup'); s.hidden = !s.hidden; setupOpen = !s.hidden; if (setupOpen) scrollTo(0, scrollY + s.getBoundingClientRect().top - (document.querySelector('header')?.offsetHeight || 68) - 8); return; }   // 부드러운 스크롤이 안 먹는 화면에서는 설정이 숫자판 밑에 숨었다
   if (a === 'mode') { pad.mode = b.dataset.m; pad.start = ''; pad.n = ''; pad.to = '';
     pad.ea = pad.mode === 'run' ? String(suggestCap(it) || '') : ''; pad.field = pad.mode === 'run' && pad.ea ? 'n' : 'ea';
     pad.pick = !!b.dataset.pick; if (pad.mode === 'join') { pad.to = pad.pick ? '' : String(b.dataset.ct || ''); if (pad.pick) pad.field = 'to';
@@ -2910,21 +2922,58 @@ function driveNames() {
   if (wantsReview()) out.push(['카톤마크', `카톤마크 검토 ${base}.pdf`]);
   return out;
 }
+// 올리는 동안은 화면 전체로 알린다: 카톡을 보내고 돌아온 사람이 앱을 끄지 않게
+let upov = null, autoUp = '';                    // upov: {phase:'run'|'ok'|'fail', names, done, cur, error, t0, small}
+let upTimer = 0, upLock = null, sharing_ = false;   // sharing_: 카톡 공유창이 아직 안 닫혔다
+const upSec = () => Math.round((Date.now() - upov.t0) / 1000);
+function upShow(names, done) {
+  upov = {phase:'run', names, done, cur:'', error:'', t0:Date.now(), small:false};
+  clearInterval(upTimer);
+  upTimer = setInterval(() => {
+    const t = $('#upsec'); if (t) t.textContent = `${upSec()}초 지남`;
+    const b = $('#upov [data-x=upsmall]'); if (b && upSec() >= 30) b.hidden = false;   // 너무 오래 걸리면 빠져나갈 길
+  }, 1000);
+  navigator.wakeLock?.request('screen').then(l => { upov?.phase === 'run' ? upLock = l : l.release(); }).catch(() => {});   // 화면이 꺼지지 않게
+  upPaint();
+}
+function upStop() { clearInterval(upTimer); upLock?.release().catch(() => {}); upLock = null; }
+function upClose() { upStop(); upov = null; $('#upov')?.remove(); }
+function upPaint() {
+  if (!upov || upov.small) return $('#upov')?.remove();
+  let box = $('#upov');
+  if (!box) { box = document.createElement('div'); box.id = 'upov'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-live', 'assertive'); document.body.appendChild(box); }
+  const {phase, names, done} = upov, count = names.filter(n => done[n[1]]).length, code = /받기 코드/.test(upov.error);
+  const list = `<ul class="uplist">${names.map(([label, name]) => `<li class="${done[name] ? 'ok' : upov.cur === name && phase === 'run' ? 'now' : ''}"><i>${done[name] ? '✔' : ''}</i>${label}<em>${done[name] ? '올림' : phase === 'fail' ? '안 올라감' : upov.cur === name ? '올리는 중' : '대기'}</em></li>`).join('')}</ul>`;
+  box.className = phase;
+  box.innerHTML = phase === 'run'
+    ? `<div class="upspin"></div><h2>본사에 올리는 중</h2><div class="upwarn">앱을 끄지 마세요</div>
+       <p>카톡을 보냈으면 <b>이 화면으로 돌아와</b><br>"다 올렸습니다" 가 나올 때까지 기다려 주세요</p>
+       <div class="upbar"><span style="width:${Math.max(6, count / names.length * 100)}%"></span></div>${list}
+       <small id="upsec">${upSec()}초 지남</small><button data-x="upsmall"${upSec() >= 30 ? '' : ' hidden'}>화면 접기 (앱은 켜 두세요)</button>`
+    : phase === 'ok'
+    ? !sharing_ && !job?.sent?.kakao
+      ? `<div class="upmark">✔</div><h2>본사에 다 올렸습니다</h2><div class="upwarn">카톡 사진은 아직 안 보냈습니다</div>${list}<button class="upbig" data-x="share">카톡 사진 보내기</button><button data-x="upclose">닫기</button>`
+      : `<div class="upmark">✔</div><h2>본사에 다 올렸습니다</h2><p>${sharing_ ? '카톡까지 보냈으면 앱을 꺼도 됩니다' : '이제 앱을 꺼도 됩니다'}</p>${list}<button class="upbig" data-x="upclose">확인</button>`
+    : `<div class="upmark">!</div><h2>아직 다 못 올렸습니다</h2><p>${esc(upov.error)}</p>${list}
+       <button class="upbig" data-x="${code ? 'code' : 'retry'}">${code ? '받기 코드 다시 넣기' : '↻ 다시 올리기'}</button>
+       <button data-x="upclose">나중에 올리기</button><small>나중에 올리려면 첫 화면의 빨간 버튼을 누르세요</small>`;
+}
 // 남은 파일만 올린다. 셋 다 올라가야 '올렸습니다'
 async function upload() {
   if (!DRIVE_URL || uploading || !ready.length) return paintSend();
   const id = job.id, run = making, files = [...ready], code = driveCode(), sig = contentSig();
   const s = job.sent ||= {};
-  if (!code) { s.error = '받기 코드를 넣어야 올라갑니다'; save(); return paintSend(); }
+  if (!code) { s.error = '받기 코드를 넣어야 올라갑니다'; save(); upShow(driveNames(), {}); Object.assign(upov, {phase:'fail', error:s.error}); upStop(); upPaint(); return paintSend(); }
   const revised = !!s.rev && s.sig !== sig, names = driveNames(), where = driveFolder();
-  if (s.sig !== sig) Object.assign(s, {sig, done:{}, complete:false, rev:(s.rev || 0) + 1, reason:revised ? reason || '기타' : ''});
+  if (s.sig !== sig) { delete s.kakao; Object.assign(s, {sig, done:{}, complete:false, rev:(s.rev || 0) + 1, reason:revised ? reason || '기타' : ''}); }
   Object.assign(s, where, {error:''}); save();
   const fails = [];
-  uploading = '올리는 중…'; paintSend('');
+  uploading = '올리는 중…'; paintSend(''); upShow(names, s.done);
   try {
     for (const [i, [label, name]] of names.entries()) {
       if (s.done[name]) continue;
       uploading = `올리는 중… ${label} (${i + 1}/${names.length})`; if (run === making) paintSend();
+      if (upov) { upov.cur = name; upPaint(); }
       try {
         let file = files.find(f => f.name === name);
         if (!file) { await reviewing; file = reviewFile; if (!file) throw new Error('카톤마크 검토본을 만들지 못했습니다' + (reviewError ? ': ' + reviewError : '')); }
@@ -2943,6 +2992,7 @@ async function upload() {
     if (s.complete) { s.at = nowText(); s.dirtyTold = false; reason = ''; }
     jobs[id] = job && job.id === id ? job : jobs[id]; ls.set(KEY, jobs);
     if (job && job.id === id) { if (!s.complete) $('#emg')?.setAttribute('open', ''); paintSend(); }
+    if (upov) { Object.assign(upov, {phase:s.complete ? 'ok' : 'fail', error:s.error, small:false}); upStop(); upPaint(); navigator.vibrate?.(s.complete ? [120, 80, 120] : 400); }
   }
 }
 // 보낸 뒤에 고치면 본사 목록에 '수정 중' 으로 보이게 알린다 (안 되면 조용히 넘어가고 다음 저장 때 다시)
@@ -2978,6 +3028,7 @@ async function prepareFiles() {
     files.imageUrl = URL.createObjectURL(files.image);
     ready = files; document.querySelectorAll('[data-x=share],[data-x=save],[data-x=docs]').forEach(b => b.disabled = false);
     paintSend(); packNotes(files.notes);
+    if (autoUp === job.id) { autoUp = ''; setTimeout(upload, 0); }        // 첫 화면의 [안 올라간 건] 에서 왔다
     if (wantsReview()) { const n = driveNames().at(-1)[1]; reviewing = makeReview(run, n).catch(e => { reviewError = e.message; }); }
   } catch (e) { const b = $('#pbar [data-x=share]'); if (b) b.textContent = '파일 실패'; shareHelp('파일을 만들지 못했습니다: ' + esc(e.message)); }
 }
@@ -3037,10 +3088,13 @@ async function shareFiles() {
     if (c && navigator.userActivation && !navigator.userActivation.isActive) return shareHelp('<b>[보내기]</b> 를 한 번 더 눌러 주세요.');
   }
   $('#sharehelp')?.remove();
+  sharing_ = true;
   const sharing = shareOrSave([ready.image]);
   upload();
   const ok = await sharing;
+  sharing_ = false;
   if (ok) { (job.sent ||= {}).kakao = nowText(); lock(); save(); step(2); }
+  upPaint();
   paintSend(ok === false ? '사진을 저장했습니다 · 카톡에서 직접 보내 주세요' : '');
 }
 // 비상: 패킹리스트를 예전처럼 따로 보낸다 (PDF + 엑셀받기: 크롬은 ZIP·엑셀 공유를 막는다)
@@ -3059,6 +3113,8 @@ function shareHelp(html) {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-x]'), a = b?.dataset.x; if (!a) return;
   if (a === 'reason') { reason = b.dataset.v; return paintSend(); }
+  if (a === 'upclose') return upClose();
+  if (a === 'upsmall') { upov.small = true; return upPaint(); }
   if (!ready.length) return;
   if (a === 'share') return shareFiles();
   if (a === 'docs') return shareDocs();
@@ -3162,10 +3218,10 @@ function boxSheet() {
   if (sheetCt === null || !job || !job.boxes.includes(sheetCt)) { sheetCt = null; return ''; }
   const ct = sheetCt, list = packsIn(ct), others = job.boxes.filter(c => c !== ct);
   const rows = list.map(({k, x, p}, n) => `<div class="bsrow"><div class="bsn"><b>${esc(x.kind)}</b><span>${esc(x.order)}</span></div>
-      <button class="mini" data-a="bsdec" data-k="${k}" aria-label="하나 빼기">－</button><b class="bsq">${p.units}</b><button class="mini" data-a="bsinc" data-k="${k}" aria-label="하나 더">＋</button>
+      <button class="mini" data-a="bsdec" data-k="${k}" aria-label="하나 빼기">－</button><button class="bsq" data-a="bsset" data-k="${k}" aria-label="수량 직접 넣기">${p.units}</button><button class="mini" data-a="bsinc" data-k="${k}" aria-label="하나 더">＋</button>
       <button class="bsmv ${moving === k ? 'on' : ''}" data-a="bsmove" data-k="${k}">이동</button><button class="bsx" data-a="bsout" data-k="${k}" aria-label="이 박스에서 빼기">빼기</button>
       ${moving === k ? `<div class="bsto">어느 박스로? ${others.map(c => `<button data-a="bsto" data-k="${k}" data-to="${c}">#${c}</button>`).join('')}<button data-a="bsto" data-k="${k}" data-to="new">＋ 새 박스</button></div>` : ''}</div>`).join('');
-  return `<div class="bsback" data-a="bsclose"></div><div class="bsheet"><div class="bshead"><b>#${ct} 박스</b><span>${list.length ? list.reduce((s, r) => s + r.p.units, 0) + '개 담김' : '비어 있음'}</span><button class="bsclose" data-a="bsclose">닫기</button></div>
+  return `<div class="bsback" data-a="bsclose"></div><div class="bsheet"><div class="bshead"><b>#${ct} 박스</b><span>${list.length ? list.reduce((s, r) => s + r.p.units, 0) + '개 담김 · 숫자를 누르면 직접 입력' : '비어 있음'}</span><button class="bsclose" data-a="bsclose">닫기</button></div>
     ${rows || '<div class="bsempty">담긴 품목이 없습니다</div>'}
     <div class="bsno"><label>카턴 번호 바꾸기</label><input id="bsno" type="text" inputmode="numeric" value="${ct}"><button class="primary" data-a="bsrename">바꾸기</button></div>
     <button class="bsdel" data-a="bsdelbox">${list.length ? '이 박스 삭제 (담긴 품목은 남은 수량으로)' : '이 빈 박스 삭제'}</button></div>`;
@@ -3181,6 +3237,11 @@ function boxAction(a, b) {
   const ct = sheetCt, k = +b.dataset.k, x = job.items[k], p = x && x.packs.find(q => q.ct === ct);
   if (a === 'bsclose') { sheetCt = null; moving = -1; return; }
   if (a === 'bsinc' && p) { if (packed(x) < x.units) p.units++; else toast('이 품목은 전량 담았습니다'); }
+  if (a === 'bsset' && p) {
+    const max = p.units + x.units - packed(x), v = ask(`${x.kind}\n#${ct} 박스에 몇 개? (많아야 ${max})`, p.units);
+    if (v === null || !/^\d+$/.test(v.trim())) return;
+    p.units = Math.min(+v, max); if (+v > max) toast(`남은 수량까지 ${max}개만 담았습니다`); if (!p.units) x.packs.splice(x.packs.indexOf(p), 1);
+  }
   if (a === 'bsdec' && p) { p.units--; if (p.units <= 0) x.packs.splice(x.packs.indexOf(p), 1); }
   if (a === 'bsout' && p) x.packs.splice(x.packs.indexOf(p), 1);
   if (a === 'bsmove') moving = moving === k ? -1 : k;
@@ -3218,7 +3279,7 @@ function viewPack() {
   });
   h += common() + '</div>';
   const remain = job.items.reduce((s,it)=>s+it.units-packed(it),0), used = new Set(job.items.flatMap(it=>it.packs.map(p=>p.ct))).size;
-  $('#app').innerHTML = h + bottom(remain?'남은 수량 '+remain:'전부 담았습니다', used, used ? '<button class="cmb" data-a="cm">카톤마크</button>' : '', used) + boxSheet();
+  $('#app').innerHTML = h + bottom(!job.items.length?'품목을 추가하세요':remain?'남은 수량 '+remain:'전부 담았습니다', used, used ? '<button class="cmb" data-a="cm">카톤마크</button>' : '', used) + boxSheet();
 }
 function pack(i, units, ct = job.boxes[box]) {
   const it = job.items[i]; units = Math.min(units, it.units - packed(it));
@@ -3330,7 +3391,13 @@ function preview() {
 }
 // 뒤로 버튼: PDF 미리보기 -> 입력 화면 -> 목록 순서로 돌아간다
 function pushView(name) { if (history.state?.view !== name) history.pushState({view:name}, ''); }
+addEventListener('beforeunload', e => { if (uploading) { e.preventDefault(); e.returnValue = ''; } });
 addEventListener('popstate', () => {
+  if (upov) {                                                    // 올리는 동안 뒤로 가기는 막고, 끝난 안내만 닫는다
+    history.pushState({view:'preview'}, '');
+    if (uploading) { upov.small = false; return upPaint(); }
+    return upClose();
+  }
   if (document.getElementById('oq')) return closeOrderTable();   // 뒤로 가기는 수량표만 닫는다
   if (document.body.classList.contains('preview')) { document.body.classList.remove('preview'); return render(); }
   if (job) home();
@@ -3362,6 +3429,7 @@ ${jobName(j)} · ${j.week || ''}
     if (c.orders.length < 2) return toast('같은 구좌만 골랐습니다');
     if (c.dests.length > 1 && !confirm(`도착지가 다릅니다 (${c.dests.join(', ')}).\n그래도 묶을까요?`)) return;
     return startJob(c.g, c.orders); }
+  if (a==='reup') { sheetCt = null; job = jobs[b.dataset.id]; tab = box = 0; setupOpen = false; shown = ''; pushView('job'); scrollTo(0,0); render(); autoUp = job.id; return checkedPreview(); }
   if (a==='resume') { sheetCt = null; job = jobs[b.dataset.id]; tab = box = 0; setupOpen = false; shown = ''; pushView('job'); scrollTo(0,0); return render(); }
   if (a==='blank') { const drop = confirm('드롭십(박스에 담기)인가요?\n[확인] 드롭십  [취소] 본선적');
     job = {key:'blank|'+Date.now(), id:'blank|'+Date.now(), week:md(), buyer, drop, label:drop?(ask('거래처 이름')||''):'', dest:'', order:'', name:'', po:'', date:md(),
