@@ -508,7 +508,33 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
     } catch (_) { return null; }
   }
 
-  g.Weekly = { estimate, isLarge, ship, shipKey, open, fromData, fromServer, parseGroups, parseInfo, mergeInfo, andoverKind };
+  // 지난 선적: 최근 주 목록부터 훑어 출고일이 지난 건만, 최근 것부터.
+  // 주마다 목록이 겹쳐 쌓여 있으므로 같은 구좌·도착지에 품목이 겹치고 (출고일이 3주 안이거나 수량이 같으면) 같은 선적으로 보고 최신 것 하나만 남긴다.
+  async function past(book, days = 183, now = new Date()) {
+    const p = n => String(n).padStart(2, '0'), iso = d => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    const today = iso(now), from = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days));
+    const seen = new Map(), out = [], gap = (a, b) => Math.abs(new Date(a) - new Date(b)) / 864e5;
+    for (const sheet of book.sheets) {
+      const d = (sheet.match(/\d+/g) || []).slice(0, 3);
+      if (d.length === 3 && `${d[0].length === 4 ? d[0] : '20' + d[0]}-${p(d[1])}-${p(d[2])}` < from) continue;
+      for (const gr of await book.groups(sheet)) {
+        const orders = [...new Set(gr.rows.map(r => r.order))], date = [...gr.dates].sort()[0] || '';
+        for (const order of gr.drop ? [orders.join(', ')] : orders) {
+          const rows = gr.drop ? gr.rows : gr.rows.filter(r => r.order === order);
+          const id = [gr.buyer, gr.drop ? gr.label.replace(/\s|드롭쉽?|드롭십/g, '') : order, gr.dest].join('|').toUpperCase();
+          const kinds = new Set(rows.map(r => r.order + '|' + r.kind)), qty = rows.reduce((n, r) => n + r.qty, 0);
+          const list = seen.get(id) || seen.set(id, []).get(id);
+          const same = list.find(x => x.sheet !== sheet && [...kinds].some(k => x.kinds.has(k)) && (!date || !x.date || gap(date, x.date) <= 21 || qty === x.qty));
+          if (same) { kinds.forEach(k => same.kinds.add(k)); continue; }
+          list.push({sheet, date, qty, kinds});
+          if (date && date < today && date >= from) out.push({sheet, g:gr, order, date, qty, items:rows.length});
+        }
+      }
+    }
+    return out.sort((a, b) => b.date.localeCompare(a.date) || a.order.localeCompare(b.order));
+  }
+
+  g.Weekly = { estimate, isLarge, ship, shipKey, open, fromData, fromServer, parseGroups, parseInfo, mergeInfo, andoverKind, past };
 })(window);
 </script>
 <script>
@@ -1920,7 +1946,7 @@ function linkSync(j) {
 }
 function openJob(g, order) {
   const now = build(g, order);
-  const old = Object.values(jobs).filter(j => j.key === now.key).at(-1);
+  const old = Object.values(jobs).filter(j => j.key === now.key && (!j.fromPast || j.ship?.dates?.[0] === now.ship.dates?.[0])).at(-1);
   if (!old) { if (now.orders) importPre(now); return now; }
   if (old.week === week) return merge(old, now);
   if (!confirm(`${old.week} 에 작업하던 내용이 있습니다.\n\n[확인] 이어서 하기 (바뀐 수량 반영)\n[취소] 새 작업으로 시작`)) return now;
@@ -2143,6 +2169,7 @@ function startJob(g, order) {
 function home() {
   const back = !!job;
   job = null; document.body.classList.remove('preview');
+  if (pastView) return drawPast(back);
   let h = header('프리컷 패킹리스트', false) + `<div class="tabs">${TABS.map(([k,v])=>`<button data-a="buyer" data-b="${k}" class="${k===buyer?'on':''}">${v}</button>`).join('')}</div><div class="pad"><button class="cmhome" data-a="cmhome" style="width:100%;height:54px;margin:0 0 10px;border-radius:12px;border:2px solid #14213d;background:#fff;color:#14213d;font-size:17px;font-weight:800">🏷 카톤마크 라벨 출력 →</button>`;
   if (/KAKAOTALK/i.test(navigator.userAgent)) h += `<div class="warn"><b>카카오톡 안에서 열려 있어 파일 첨부가 안 될 수 있습니다.</b><div class="chips"><button data-a="chrome">크롬으로 열기</button></div></div>`;
   if (lastError) h += `<div class="warn"><b>파일을 읽지 못했습니다</b><br>${esc(lastError)}<br><small>이 화면을 캡처해서 보내 주세요.</small></div>`;
@@ -2156,6 +2183,7 @@ function home() {
   h += filesCard();
   if (!book) h += '';
   else {
+    h += `<button class="ghost" data-a="past" style="width:100%;margin-bottom:8px">🕘 지난 선적 보기 (최근 6개월)</button>`;
     h += `<label class="sm">출고 주차</label><select class="big" id="week">${book.sheets.map(s=>`<option ${s===week?'selected':''}>${esc(s)}</option>`).join('')}</select><div class="list" style="margin-top:12px">`;
     let n = 0;
     const combos = COMBO.includes(buyer);
@@ -2185,6 +2213,52 @@ function home() {
   $('#app').innerHTML = h + '</div>';
   if (back) scrollTo(0, homeY);
 }
+
+// ---------- 지난 선적: 출고일이 지난 건을 주차를 고르지 않고 한 목록에서 다시 연다 ----------
+let pastView = null, pastFind = '', pastY = 0;          // pastView = {list, week(보던 주차)}
+const pastCards = () => pastView.list.filter(c => tabOf(c.g) === buyer);
+async function openPast() {
+  toast('지난 선적을 읽는 중…');
+  try { pastView = {list:await Weekly.past(book), week}; } catch (e) { console.warn(e); return toast('지난 선적을 읽지 못했습니다'); }
+  $('#toast').style.display = 'none'; pastFind = ''; picking = null; pushView('past'); scrollTo(0,0); home();
+}
+async function closePast() {
+  week = pastView.week; pastView = null; await pickWeek(); await weekInfo(); scrollTo(0,0); home();
+}
+function drawPast(back) {
+  let h = header('지난 선적', false) + `<div class="tabs">${TABS.map(([k,v])=>`<button data-a="buyer" data-b="${k}" class="${k===buyer?'on':''}">${v}</button>`).join('')}</div><div class="pad">
+    <button class="ghost" data-a="pastclose" style="width:100%;margin-bottom:8px">← 지금 작업 목록으로</button>
+    <input id="pastfind" class="big" type="search" placeholder="오더번호 · 받는 곳 검색" value="${esc(pastFind)}" style="width:100%;margin-bottom:8px">`;
+  const cards = pastCards(), mine = Object.values(jobs);
+  let day = '';
+  cards.forEach(c => {
+    if (c.date !== day) { if (day) h += '</div></div>'; day = c.date; h += `<div class="pday"><h3 style="margin:14px 4px 8px;font-size:17px">${esc(Weekly.ship(c.g).date.split(', ')[0])} 출고</h3><div class="list">`; }
+    const i = pastView.list.indexOf(c), name = c.g.drop ? who(c.g.label) || c.g.dest : c.order;
+    const sub = [c.g.drop ? c.order : info(buyer, c.g.rows.find(r => r.order === c.order).kind).code || who(c.g.label), c.g.dest].filter(Boolean).join(' · ');
+    h += `<button data-a="openpast" data-i="${i}" data-find="${esc([name, sub, c.order, c.g.dest].join(' ').toUpperCase())}"><b>${esc(name)}</b><span>${esc(sub)} · ${c.items}품목${mine.some(j => j.key === jobKey(c.g, c.order)) ? ' · 작업 기록 있음' : ''}</span></button>`;
+  });
+  if (day) h += '</div></div>';
+  h += `<div class="card" id="pastnone" ${cards.length ? 'hidden' : ''}>${cards.length ? '찾는 건이 없습니다.' : `최근 6개월에 나간 ${BUYERS[buyer]} 건이 없습니다.`}</div>`;
+  $('#app').innerHTML = h + '</div>';
+  filterPast();
+  if (back) scrollTo(0, pastY);
+}
+function filterPast() {
+  const q = pastFind.trim().toUpperCase();
+  let any = false;
+  document.querySelectorAll('#app .pday').forEach(d => { let n = 0; d.querySelectorAll('[data-find]').forEach(b => { const on = !q || b.dataset.find.includes(q); b.style.display = on ? '' : 'none'; if (on) n++; }); d.hidden = !n; any ||= !!n; });
+  const none = $('#pastnone'); if (none) none.hidden = any;
+}
+// 저장해 둔 작업이 있으면 그때 번호 그대로, 없으면 새로 만든다 (지난 목록의 수량으로 저장된 작업을 덮어쓰지 않는다)
+async function startPast(c) {
+  pastY = scrollY; week = c.sheet; groups = await book.groups(week); await weekInfo();
+  const now = build(c.g, c.order), ids = new Set(now.items.map(it => it.order + '|' + it.kind));
+  const saved = Object.values(jobs).filter(j => j.key === now.key && (j.ship?.dates?.[0] === c.date || j.week === week) && j.items.some(it => ids.has(it.order + '|' + it.kind))).at(-1);
+  if (saved) job = fillInfo(saved);
+  else { job = fillInfo(now); job.fromPast = c.date; if (jobs[job.id]) job.id += '|' + c.date; }
+  tab = box = 0; setupOpen = false; shown = ''; pushView('job'); scrollTo(0,0); render();
+}
+const pastWarn = () => job.fromPast ? `<div class="warn" style="margin:8px 12px"><b>지난 선적입니다 (${esc(job.fromPast.slice(5).replace('-', '/'))} 출고)</b><br>저장해 둔 작업이 없어 카턴번호를 새로 매깁니다. 출력하거나 보내기 전에 번호를 확인하세요.</div>` : '';
 
 // 라일리: 남은 프리컷 부자재를 담은 추가 카톤. 번호 없이 개수만 세고 총 C/T 옆에 따로 적는다 (SR 손글씨와 같게)
 const accOf = () => job.buyer === 'riley' ? job.acc || 0 : 0;
@@ -2434,7 +2508,7 @@ function viewCount() {
   if (pad.key !== job.id + '|' + tab + '|' + it.kind) resetPad();
   const done = job.items.filter(x => rowsOf(x).length).length, plan = planEA(it), sum = total(it), left = plan - sum;
   if (job.ship) h += `<div class="shipbar">${shipLine(job.ship)}</div>`;
-  h += numberBar();
+  h += pastWarn() + numberBar();
   h += `<div class="status"><span><b>${use.size}</b> C/T · ${done}/${job.items.length} 품목</span><button class="go" data-q="pdf">미리보기 →</button></div>`;
   if (job.orders) h += `<div class="ords">${job.orders.map(o => { const own = job.items.filter(x => x.order === o), n = own.filter(x => rowsOf(x).length).length;
     return `<button data-q="order" data-o="${esc(o)}" class="${o === it.order ? 'on' : ''} ${own.length && n === own.length ? 'done' : ''}"><b>${esc(o)}</b><span>${esc(infoOf(o).name) || '–'}</span><small>${n}/${own.length} 품목</small></button>`; }).join('')}</div>`;
@@ -3263,7 +3337,7 @@ function viewPack() {
   syncStart();
   box = Math.max(0, Math.min(box, job.boxes.length - 1));
   const ct = job.boxes[box];
-  let h = header(title(), true) + `${numberBar()}<div class="boxbar"><div class="chips">${job.boxes.map((c,i)=>{
+  let h = header(title(), true) + `${pastWarn()}${numberBar()}<div class="boxbar"><div class="chips">${job.boxes.map((c,i)=>{
       const q = job.items.reduce((s,it)=>s+it.packs.filter(p=>p.ct===c).reduce((a,p)=>a+p.units,0),0);
       return `<button data-a="box" data-i="${i}" class="${i===box?'on':''}">#${c}<br><small>${q}개</small></button>`;}).join('')}
       <button data-a="addbox">＋ 새 박스</button><button data-a="boxmgr">박스 관리</button></div>
@@ -3377,6 +3451,7 @@ document.addEventListener('click', e => {
   if (f) { tab = +f.dataset.fix; if (history.state?.view === 'preview') return history.back(); document.body.classList.remove('preview'); return render(); }
 });
 document.addEventListener('input', e => {
+  if (e.target.id === 'pastfind') { pastFind = e.target.value; return filterPast(); }
   if (e.target.id !== 'findct') return;
   const n = +e.target.value;
   document.querySelectorAll('#review .rcard.bx').forEach(card => card.hidden = !!n && !(n >= +card.dataset.s && n <= +card.dataset.e) && !String(card.dataset.s).startsWith(String(n)));
@@ -3400,7 +3475,8 @@ addEventListener('popstate', () => {
   }
   if (document.getElementById('oq')) return closeOrderTable();   // 뒤로 가기는 수량표만 닫는다
   if (document.body.classList.contains('preview')) { document.body.classList.remove('preview'); return render(); }
-  if (job) home();
+  if (job) return home();
+  if (pastView) closePast();                                    // 지난 선적 목록에서 뒤로 가기
 });
 addEventListener('error', e => toast('오류: ' + e.message));
 addEventListener('unhandledrejection', e => toast('오류: ' + (e.reason?.message || e.reason)));
@@ -3420,6 +3496,9 @@ document.addEventListener('click', async e => {
 
 ${jobName(j)} · ${j.week || ''}
 삭제하면 되돌릴 수 없습니다.`)) return; delete jobs[j.id]; ls.set(KEY, jobs); toast('삭제했습니다'); return home(); }
+  if (a==='past') return openPast();
+  if (a==='pastclose') return history.state?.view === 'past' ? history.back() : closePast();
+  if (a==='openpast') return startPast(pastView.list[+b.dataset.i]);
   if (a==='open') return startJob(groups[+b.dataset.g], b.dataset.o);
   if (a==='combo') { const g = groups[+b.dataset.g]; return startJob(g, ordersOf(g)); }
   if (a==='pickon') { picking = []; return home(); }
@@ -3559,7 +3638,7 @@ async function openWanted() {
   startJob(g, ordersOf(g)); toast('카톤마크에서 고른 구좌입니다 — 패킹(카톤 번호)을 등록하세요');
   return true;
 }
-async function useBook(b, name) { book = b; bookName = name; await pickWeek(); await weekInfo(); if (job) { fillInfo(job); save(); } else if (!(await openWanted())) home(); }
+async function useBook(b, name) { book = b; bookName = name; pastView = null; await pickWeek(); await weekInfo(); if (job) { fillInfo(job); save(); } else if (!(await openWanted())) home(); }
 // 첨부한 리스트는 휴대폰에 기억 (다음에 열 때 다시 안 골라도 됨)
 function store(mode, value, key = 'weekly', db = 'precut2') {
   return new Promise(done => {

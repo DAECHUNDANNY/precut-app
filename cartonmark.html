@@ -301,7 +301,33 @@ details.card.more{padding:6px 14px}
     } catch (_) { return null; }
   }
 
-  g.Weekly = { estimate, isLarge, ship, shipKey, open, fromData, fromServer, parseGroups, parseInfo, mergeInfo, andoverKind };
+  // 지난 선적: 최근 주 목록부터 훑어 출고일이 지난 건만, 최근 것부터.
+  // 주마다 목록이 겹쳐 쌓여 있으므로 같은 구좌·도착지에 품목이 겹치고 (출고일이 3주 안이거나 수량이 같으면) 같은 선적으로 보고 최신 것 하나만 남긴다.
+  async function past(book, days = 183, now = new Date()) {
+    const p = n => String(n).padStart(2, '0'), iso = d => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    const today = iso(now), from = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days));
+    const seen = new Map(), out = [], gap = (a, b) => Math.abs(new Date(a) - new Date(b)) / 864e5;
+    for (const sheet of book.sheets) {
+      const d = (sheet.match(/\d+/g) || []).slice(0, 3);
+      if (d.length === 3 && `${d[0].length === 4 ? d[0] : '20' + d[0]}-${p(d[1])}-${p(d[2])}` < from) continue;
+      for (const gr of await book.groups(sheet)) {
+        const orders = [...new Set(gr.rows.map(r => r.order))], date = [...gr.dates].sort()[0] || '';
+        for (const order of gr.drop ? [orders.join(', ')] : orders) {
+          const rows = gr.drop ? gr.rows : gr.rows.filter(r => r.order === order);
+          const id = [gr.buyer, gr.drop ? gr.label.replace(/\s|드롭쉽?|드롭십/g, '') : order, gr.dest].join('|').toUpperCase();
+          const kinds = new Set(rows.map(r => r.order + '|' + r.kind)), qty = rows.reduce((n, r) => n + r.qty, 0);
+          const list = seen.get(id) || seen.set(id, []).get(id);
+          const same = list.find(x => x.sheet !== sheet && [...kinds].some(k => x.kinds.has(k)) && (!date || !x.date || gap(date, x.date) <= 21 || qty === x.qty));
+          if (same) { kinds.forEach(k => same.kinds.add(k)); continue; }
+          list.push({sheet, date, qty, kinds});
+          if (date && date < today && date >= from) out.push({sheet, g:gr, order, date, qty, items:rows.length});
+        }
+      }
+    }
+    return out.sort((a, b) => b.date.localeCompare(a.date) || a.order.localeCompare(b.order));
+  }
+
+  g.Weekly = { estimate, isLarge, ship, shipKey, open, fromData, fromServer, parseGroups, parseInfo, mergeInfo, andoverKind, past };
 })(window);
 </script>
 <script>
