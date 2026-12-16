@@ -220,6 +220,12 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
 .jrow.many .together{padding:0 2px;font-size:16px}.jrow.many .together small{display:block;margin:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .together{display:block;width:100%;min-height:52px;margin-bottom:6px;border:2px solid #e8590c;background:#fee500;border-radius:12px;font-weight:800;font-size:17px;color:#14213d}
 .together small{display:block;font-size:13.5px;font-weight:700;color:#556;overflow-wrap:anywhere}.together.on{background:#e8590c;color:#fff}
+.numbar .oqbtn{margin-left:auto;width:auto;padding:0 12px;white-space:nowrap;border-color:#14213d;color:#14213d;background:#fff}
+.oqno{font-size:18px;font-weight:800;margin:2px 0 8px}.oqchips{margin:2px 0 8px;gap:6px}.oqchips button.on{background:#14213d;color:#fff;border-color:#14213d}
+.oqsum{display:flex;gap:8px;margin-bottom:10px}.oqsum div{flex:1;border:1px solid #e1e5ee;border-radius:10px;padding:8px 10px}.oqsum span{display:block;font-size:12px;color:#667}.oqsum b{font-size:22px}
+.oqt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:16px}.oqt th{font-size:13px;color:#667;text-align:right;padding:6px 6px;border-bottom:2px solid #e1e5ee}.oqt td{text-align:right;padding:8px 6px;border-bottom:1px solid #eef0f4}
+.oqt th:first-child,.oqt td:first-child{text-align:left}.oqt tr.oqs td{font-weight:800;border-top:1px solid #cfd4de}.oqt tr.oqs{cursor:pointer}.oqt tr.oqs i{display:inline-block;width:18px;font-style:normal;color:#667}.oqt tr.oqs small{margin-left:18px;display:block;font-weight:400;font-size:12px;color:#667}.oqt tr.oqz td{color:#556}.oqt tr.oqz td:first-child{padding-left:28px}.oqt tr.oqt-sum td{background:#f3f5f9;font-weight:800}
+.oqnote{font-size:12px;color:#667;line-height:1.5;margin:8px 0 0}
 .numbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 14px;font-size:14px;color:#445;font-weight:700}.numbar button{min-width:44px;height:34px;border-radius:9px;border:2px solid #cfd4de;background:#fff;font-weight:800;font-size:15px}.numbar button.on{background:#14213d;border-color:#14213d;color:#fff}
 .startrow{align-items:center}.startrow span{flex:none;font-size:13px;color:#445;font-weight:700}.startrow button.on{background:#fff0e6;border-style:solid}
 .mixinfo{font-size:15px;text-align:center;padding:6px 4px;color:#445;overflow-wrap:anywhere}.mixinfo.on{color:#c8102e;font-weight:800}
@@ -2030,7 +2036,62 @@ function numberBar() {
   const s = shipInfoOf(job.ship, job.label);
   const body = followsCombo ? '<span>번호는 합본을 따름</span>' : !s.date ? '<span>출고일 없음 · 컨테이너 확인 안 함</span>' : s.air ? '<span>FEDEX·트럭 · 컨테이너와 따로</span>'
     : `<span>컨테이너</span>${[1, 2].map(n => `<button data-a="cont" data-v="${n}" class="${(job.cont || 1) === n ? 'on' : ''}">${n}</button>`).join('')}`;
-  return `<div class="numbar">${body}</div>`;
+  const list = book && orderKeys(job).length ? '<button class="oqbtn" data-a="oq">📋 오더 수량</button>' : '';
+  return `<div class="numbar">${body}${list}</div>`;
+}
+
+// ---------- 오더 수량표: 한 구좌의 선적건·크기별 (이번 주 리스트 수량). 화면을 밀지 않게 아래에서 올라오는 시트 ----------
+const OQ_SIZES = ['5"', '10"', '2S-JR', 'Jelly Roll', 'F.Q', 'F.8', '1S', '3S', '1YD', 'Header', '1P', 'Panel', 'Kit', '기타', '전체'];
+function sizeName(b, kind) {
+  if (b === 'andover') { const a = Weekly.andoverKind(kind); return a ? {'5':'5"', '10':'10"', '2S':'2S-JR', 'FQ':'F.Q', 'F8':'F.8'}[a.size] || a.size : '기타'; }
+  if (b !== 'riley') return '전체';
+  const k = itemName(kind);
+  return k.startsWith('5-') ? '5"' : k.startsWith('10-') ? '10"' : k.startsWith('RP-') ? 'Jelly Roll' : k.startsWith('FQ-') ? 'F.Q' : k.startsWith('1YD') ? '1YD'
+    : k.startsWith('HEADER') ? 'Header' : k.startsWith('1P') ? (k.includes('PANEL') ? 'Panel' : '1P') : k.startsWith('KT') ? 'Kit' : '기타';
+}
+const oqZero = () => ({units:0, ea:0, ct:0, unknown:false});
+const oqAdd = (t, x) => { t.units += x.units; t.ea += x.ea; t.ct += x.ct; t.unknown ||= x.unknown; return t; };
+// -> {ships:[{name, date, sizes:[{size, units, ea, ct, unknown}], units, ea, ct, unknown}], total, packed:UNIT 가 EA 와 다른지}
+function orderTable(gs, order) {
+  let packed = false;
+  const ships = gs.filter(g => g.rows.some(r => r.order === order)).map(g => {
+    const b = tabOf(g), sizes = new Map(), sum = oqZero();
+    g.rows.filter(r => r.order === order).forEach(r => {
+      const it = makeItem(b, r.order, r.kind, r.qty), ea = r.qty * it.bpu, full = +it.full || 0;
+      const x = {units:r.qty, ea, ct:full ? Math.ceil(ea / full) : 0, unknown:!full};
+      packed ||= it.bpu > 1;
+      const name = sizeName(b, r.kind);
+      oqAdd(sizes.get(name) || sizes.set(name, {size:name, ...oqZero()}).get(name), x); oqAdd(sum, x);
+    });
+    const air = !g.drop && shipInfoOf({dates:g.dates, how:g.how}, g.label).air;
+    return {name:g.drop ? `${who(g.label) || g.dest} · 드롭십` : `${air ? g.how.join('·') : '본선적'} · ${g.dest}`,
+      date:Weekly.ship(g).date.split(', ')[0], sizes:[...sizes.values()].sort((a, c) => OQ_SIZES.indexOf(a.size) - OQ_SIZES.indexOf(c.size)), ...sum};
+  });
+  return {ships, total:ships.reduce(oqAdd, oqZero()), packed};
+}
+let oq = null;                                                  // {orders, sel, groups, week}
+async function openOrderTable() {
+  if (!book || !job) return;
+  const wk = book.sheets.includes(job.week) ? job.week : week, gs = await book.groups(wk);
+  const orders = [...new Set(gs.flatMap(g => g.rows.map(r => r.order)))].filter(o => orderKeys(job).some(k => String(o).toUpperCase().split(/[,\s]+/).includes(k)));
+  if (!orders.length) return toast('주간 리스트에 이 구좌가 없습니다');
+  oq = {orders, sel:orders[0], groups:gs, week:wk, open:new Set()};
+  history.pushState({view:'oq'}, ''); drawOrderTable();
+}
+function closeOrderTable() { document.getElementById('oq')?.remove(); oq = null; }
+function drawOrderTable() {
+  let box = document.getElementById('oq');
+  if (!box) { box = document.createElement('div'); box.id = 'oq'; document.body.appendChild(box); }
+  const t = orderTable(oq.groups, oq.sel), n = v => v.toLocaleString(), ct = x => x.ct ? n(x.ct) + (x.unknown ? '+' : '') : '-';
+  const cells = x => `${t.packed ? `<td>${n(x.units)}</td>` : ''}<td>${n(x.ea)}</td><td>${ct(x)}</td>`;
+  box.innerHTML = `<div class="bsback" data-a="oqclose"></div><div class="bsheet" role="dialog" aria-label="오더 수량"><div class="bshead"><b>오더 수량</b><span>${esc(oq.week)}</span><button class="bsclose" data-a="oqclose">닫기</button></div>
+    ${oq.orders.length > 1 ? `<div class="chips oqchips">${oq.orders.map(o => `<button data-a="oqsel" data-o="${esc(o)}" class="${o === oq.sel ? 'on' : ''}">${esc(o)}</button>`).join('')}</div>` : `<div class="oqno">${esc(oq.sel)}</div>`}
+    <div class="oqsum">${t.packed ? `<div><span>UNIT</span><b>${n(t.total.units)}</b></div>` : ''}<div><span>EA</span><b>${n(t.total.ea)}</b></div><div><span>예상 카톤</span><b>${ct(t.total)}</b></div></div>
+    <table class="oqt"><tr><th>선적건</th>${t.packed ? '<th>UNIT</th>' : ''}<th>EA</th><th>카톤</th></tr>
+    ${t.ships.map((s, i) => { const open = t.ships.length === 1 || oq.open.has(i);   // 선적이 여러 건이면 접어 두고 눌러서 펼친다
+      return `<tr class="oqs" data-a="oqfold" data-i="${i}" tabindex="0" aria-expanded="${open}"><td><i>${open ? '▾' : '▸'}</i>${esc(s.name)}<small>${esc(s.date)}</small></td>${cells(s)}</tr>${open ? s.sizes.map(z => `<tr class="oqz"><td>${esc(z.size)}</td>${cells(z)}</tr>`).join('') : ''}`; }).join('')}
+    <tr class="oqt-sum"><td>합계</td>${cells(t.total)}</tr></table>
+    <p class="oqnote">${t.ships.length > 1 ? '선적건을 누르면 크기별로 펼쳐집니다. ' : ''}주간 리스트의 오더 수량입니다. 카톤은 박스당 수량으로 어림해, 합포하면 달라집니다.${t.total.unknown ? ' + 는 박스당 수량이 없는 품목을 뺀 값입니다.' : ''}</p></div>`;
 }
 
 // ---------- 화면 ----------
@@ -3272,6 +3333,7 @@ function preview() {
 // 뒤로 버튼: PDF 미리보기 -> 입력 화면 -> 목록 순서로 돌아간다
 function pushView(name) { if (history.state?.view !== name) history.pushState({view:name}, ''); }
 addEventListener('popstate', () => {
+  if (document.getElementById('oq')) return closeOrderTable();   // 뒤로 가기는 수량표만 닫는다
   if (document.body.classList.contains('preview')) { document.body.classList.remove('preview'); return render(); }
   if (job) home();
 });
@@ -3317,6 +3379,13 @@ ${jobName(j)} · ${j.week || ''}
     try { localStorage.setItem('cm2_handoff', JSON.stringify(h.ho)); } catch (_) {}   // 같은 저장 공간을 쓰면 이 값으로 넘어간다
     location.href = 'cartonmark.html#h=' + encodeURIComponent(JSON.stringify(h.compact)); return; }
   if (a==='cmhome') { location.href = 'cartonmark.html'; return; }
+  if (a==='oq') return openOrderTable();
+  if (a==='oqclose') { if (history.state?.view === 'oq') return history.back(); return closeOrderTable(); }
+  if (a==='oqsel') { oq.sel = b.dataset.o; oq.open.clear(); return drawOrderTable(); }
+  if (a==='oqfold') {
+    const i = +b.dataset.i, sheet = () => document.querySelector('#oq .bsheet'), y = sheet().scrollTop;
+    oq.open.has(i) ? oq.open.delete(i) : oq.open.add(i); drawOrderTable(); sheet().scrollTop = y; return;
+  }
   if (a==='listcode') { const c = ask('받기 코드 (본사에서 알려 준 8자리)', driveCode()); if (c) { localStorage.setItem(CODE_KEY, c.toUpperCase()); listState.error = ''; home(); fetchList(); } return; }
   if (a==='listretry') { fetchList(true); return home(); }
   if (a==='json') { const t = toJson(); try { await navigator.clipboard.writeText(t); toast('복사했습니다'); } catch (_) { prompt('길게 눌러 전체 복사하세요', t); } return; }
@@ -3388,6 +3457,7 @@ document.addEventListener('change', async e => {
     render(); if (sel) $(sel)?.focus(); }, 0);
 });
 document.addEventListener('keydown', e => { if (e.key==='Enter' && e.target.tagName==='INPUT') e.target.blur(); });
+document.addEventListener('keydown', e => { if ((e.key==='Enter' || e.key===' ') && e.target.dataset?.a==='oqfold') { e.preventDefault(); e.target.click(); } });
 
 // ---------- 리스트 불러오기 ----------
 async function pickWeek() {      // 고른 바이어 건이 있는 가장 최근 주차
