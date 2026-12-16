@@ -1959,7 +1959,7 @@ function problems(list) {
 }
 
 // ---------- 다른 작업과의 번호 (numbering.js) ----------
-// 같은 컨테이너(바이어 + 출고일 + 컨테이너 1·2), 그리고 같은 구좌번호 안에서는 번호가 겹치지 않게 한다. 적어 둔 번호는 옮기지 않는다
+// 같은 컨테이너(바이어 + 출고일), 그리고 같은 구좌번호 안에서는 번호가 겹치지 않게 한다. 적어 둔 번호는 옮기지 않는다
 let takenNos = new Set(), followsCombo = false, listCache = {key:'', items:[]};
 // 서류를 만들었거나 보낸 작업. 합본 연동·번호 밀기가 옮기지 않는다
 const isLocked = j => !!(j && (j.lockedAt || j.sent?.complete || j.sent?.kakao));
@@ -1982,7 +1982,7 @@ function collectionsOf(j) {
 }
 function recordOf(j, rank, key = j.key) {
   const ship = shipInfoOf(j.ship, j.label);
-  return {id:Send.hash(key), buyer:j.buyer, ...ship, cont:j.cont || 1, orders:orderKeys(j), cols:collectionsOf(j), combo:!!j.orders, drop:!!j.drop,
+  return {id:Send.hash(key), buyer:j.buyer, ...ship, orders:orderKeys(j), cols:collectionsOf(j), combo:!!j.orders, drop:!!j.drop,
     nums:numsOf(j), base:j.drop || ship.air ? 5001 : 1001, size:j.orders ? j.orders.length : 1, rank, label:jobName(j)};
 }
 // 주간 리스트 순서 = 자리를 잡는 순서. 아직 시작 안 한 작업도 계획 수량으로 자리를 잡는다
@@ -2035,9 +2035,9 @@ const clashHtml = () => clashLines().map(t => `<div class="warn"><b>${esc(t)}</b
 function numberBar() {
   const s = shipInfoOf(job.ship, job.label);
   const body = followsCombo ? '<span>번호는 합본을 따름</span>' : !s.date ? '<span>출고일 없음 · 컨테이너 확인 안 함</span>' : s.air ? '<span>FEDEX·트럭 · 컨테이너와 따로</span>'
-    : `<span>컨테이너</span>${[1, 2].map(n => `<button data-a="cont" data-v="${n}" class="${(job.cont || 1) === n ? 'on' : ''}">${n}</button>`).join('')}`;
+    : '';
   const list = book && orderKeys(job).length ? '<button class="oqbtn" data-a="oq">📋 오더 수량</button>' : '';
-  return `<div class="numbar">${body}${list}</div>`;
+  return body || list ? `<div class="numbar">${body}${list}</div>` : '';
 }
 
 // ---------- 오더 수량표: 한 구좌의 선적건·크기별 (이번 주 리스트 수량). 화면을 밀지 않게 아래에서 올라오는 시트 ----------
@@ -2280,8 +2280,6 @@ function preCard() {
   const have = job.orders.filter(o => srcFor(job.buyer, o));
   const range = o => { const r = job.items.filter(x => x.order === o).flatMap(x => rowsOf(x).flatMap(y => [+y.s, +(y.e || y.s)])); return r.length ? `#${Math.min(...r)}~${Math.max(...r)}` : '입력 없음'; };
   if (job.moved) h += `<div class="card diff"><b>구좌 순서에 맞춰 번호를 옮겼습니다</b><div>${job.orders.filter(o => job.moved[o]).map(o => `${esc(o)} #${job.moved[o]}~`).join(' · ')}</div><div><small>박스에 이미 번호를 적었다면 고쳐 적으세요</small></div><div class="chips"><button data-q="movedok">확인했습니다</button></div></div>`;
-  const diffs = job.items.map((x, i) => ({x, i, d:total(x) - planEA(x)})).filter(r => rowsOf(r.x).length && r.d);
-  if (diffs.length) h += `<div class="card diff"><b>계획과 다른 품목 ${diffs.length}개</b> <small>(누르면 이동)</small><div class="chips">${diffs.map(r => `<button data-q="tab" data-i="${r.i}" class="${r.i === tab ? 'on' : ''}">${esc(r.x.order)} ${esc(r.x.name)} <b class="${r.d > 0 ? 'over' : 'short'}">${r.d > 0 ? '+' : ''}${r.d.toLocaleString()}</b></button>`).join('')}</div></div>`;
   if (have.length && !job.preSeen) h += `<div class="card pre"><b>${job.pre ? '미리 적은 패킹을 가져왔습니다' : '구좌별로 미리 적은 패킹이 있습니다'}</b> <small>번호는 구좌 순서대로 이어 붙임</small>
     <div>${job.orders.map(o => `${esc(o)} ${srcFor(job.buyer, o) ? range(o) : '없음'}`).join(' · ')}</div>
     <div class="chips"><button data-q="reimport">${job.pre ? '다시 가져오기' : '가져오기'}</button><button data-q="preseen">확인했습니다</button></div></div>`;
@@ -3416,7 +3414,6 @@ ${jobName(j)} · ${j.week || ''}
   if (a==='seen') job.changes = [];
   if (a==='box') { if (i === box) sheetCt = job.boxes[i]; box = i; moving = -1; }
   if (a==='addbox') { job.boxes.push(Numbering.freeBlock(Math.max(...job.boxes)+1, 1, takenNos)); box = job.boxes.length-1; }
-  if (a==='cont') job.cont = +b.dataset.v;
   if (a==='boxno') { const v = +ask('이 박스의 카턴번호', job.boxes[box]); if (!v || job.boxes.includes(v)) return;
     const old = job.boxes[box]; job.items.forEach(x => x.packs.forEach(p => { if (p.ct===old) p.ct = v; })); job.boxes[box] = v; }
   if (a==='all') pack(i, Infinity);
