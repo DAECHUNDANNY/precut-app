@@ -752,7 +752,7 @@ async function loadDropList() {
   try {
     let book = null; const r = location.protocol.startsWith('http') ? await Weekly.fromServer() : null;
     if (r) book = r.book; else { const cloud = await idbGet('cloud'), sv = await idbGet('weekly');
-      if (cloud && !(sv && sv.at > cloud.got)) book = Weekly.fromData(cloud); else if (sv && sv.buf) book = await Weekly.open(sv.buf); }
+      if (cloud && !(sv && sv.at > (Date.parse(String(cloud.made).replace(' ', 'T')) || 0))) book = Weekly.fromData(cloud); else if (sv && sv.buf) book = await Weekly.open(sv.buf); }
     if (!book) { S.dropList = []; S.dropErr = '이 기기에 주간 프리컷 리스트가 없습니다. 패킹리스트 앱을 한 번 열어 리스트를 받은 뒤 다시 오세요.'; }
     else {
       const list = [];
