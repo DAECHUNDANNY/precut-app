@@ -2718,13 +2718,22 @@ function category(kind) {
   }
   return rawInfo(job.buyer, kind).name;
 }
+// 오더번호 옆에 적을 PO (구좌마다 PO 가 다를 때 패킹리스트 줄머리에 같이 보이게)
+function poFor(o) {
+  if (job.orders) return infoOf(o).po || '';
+  const t = fillInfo({buyer:job.buyer, dest:job.dest, po:'', name:'', items:[{order:o}]}).po;
+  if (t) return t;
+  const os = orderList(), ps = String(job.po || '').split(',').map(x => x.trim()).filter(Boolean);
+  return ps.length === os.length && os.includes(o) ? ps[os.indexOf(o)] : (os.length === 1 ? String(job.po || '') : '');
+}
 function sheetData() {
   const {list} = entries();
+  const manyOrders = new Set(job.items.map(i => i.order).filter(Boolean)).size > 1;
   const blocks = job.items.map((it, i) => {
     const joined = new Set((it.rows || []).filter(r => r.j).map(r => +r.s));
     const order = job.order || it.order;
     const head = job.orders ? [order, infoOf(order).po ? 'PO #' + infoOf(order).po : '', infoOf(order).name].filter(Boolean).join('   ')
-      : job.drop && job.mode !== 'none' ? it.order : '';
+      : (job.drop || manyOrders) && job.mode !== 'none' && it.order ? [it.order, poFor(it.order) ? 'PO #' + poFor(it.order) : ''].filter(Boolean).join('   ') : '';
     return {key:`${i}|${it.order}|${it.kind}`, index:i, order:it.order, head, code:itemName(it.kind), name:category(it.kind), color:it.color, bpu:it.bpu, plan:job.mode === 'pack' ? it.units * it.bpu : planEA(it),
       lines:[...list[i]].sort((a, b) => a.s - b.s).map(x => ({s:x.s, e:x.e, ea:x.ea, mix:!!x.mix, j:x.e === x.s && joined.has(x.s)})), gone:it.gone};
   }).filter(b => b.lines.length);
