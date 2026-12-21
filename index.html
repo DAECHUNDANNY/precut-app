@@ -2485,9 +2485,14 @@ function leftFor(ct) {
   if (is1yd(it) && cap) n = Math.min(n, cap - inBox(ct).filter(x => is1yd(x.it)).reduce((s, x) => s + +x.r.ea, 0));
   return n > 0 && (!cap || n < cap) ? n : 0;
 }
+// 남은 계획이 한 박스보다 적으면 박스당 EA 를 남은 수량으로, 박스 수 1 로 미리 맞춘다 (40 이 들어가 8 EA 초과하던 것)
+function defaultRun(it) {
+  const cap = suggestCap(it), left = planEA(it) - total(it);
+  return cap && left > 0 && left < cap ? {ea:String(left), n:'1'} : {ea:String(cap || ''), n:''};
+}
 function resetPad() {
-  const it = job.items[tab];
-  pad = {mode:'run', field:'n', ea:String(suggestCap(it) || ''), n:'', start:'', to:'', key:job.id + '|' + tab + '|' + it.kind};
+  const it = job.items[tab], d = defaultRun(it);
+  pad = {mode:'run', field:'n', ea:d.ea, n:d.n, start:'', to:'', key:job.id + '|' + tab + '|' + it.kind};
   if (!pad.ea) pad.field = 'ea';
 }
 function pending() {
@@ -2587,7 +2592,8 @@ document.addEventListener('click', e => {
   if (a === 'acc') { const n = ask('남은 부자재를 담은 추가 카톤 수 (없으면 0)', job.acc || ''); if (n === null) return; job.acc = +n.replace(/\D/g, '') || 0; save(); return render(); }
   if (a === 'more') { const s = $('#setup'); s.hidden = !s.hidden; setupOpen = !s.hidden; if (setupOpen) scrollTo(0, scrollY + s.getBoundingClientRect().top - (document.querySelector('header')?.offsetHeight || 68) - 8); return; }   // 부드러운 스크롤이 안 먹는 화면에서는 설정이 숫자판 밑에 숨었다
   if (a === 'mode') { pad.mode = b.dataset.m; pad.start = ''; pad.n = ''; pad.to = '';
-    pad.ea = pad.mode === 'run' ? String(suggestCap(it) || '') : ''; pad.field = pad.mode === 'run' && pad.ea ? 'n' : 'ea';
+    if (pad.mode === 'run') { const d = defaultRun(it); pad.ea = d.ea; pad.n = d.n; } else pad.ea = '';
+    pad.field = pad.mode === 'run' && pad.ea ? 'n' : 'ea';
     pad.pick = !!b.dataset.pick; if (pad.mode === 'join') { pad.to = pad.pick ? '' : String(b.dataset.ct || ''); if (pad.pick) pad.field = 'to';
       else { pad.ea = String(leftFor(+pad.to) || ''); pad.fresh = !!pad.ea; } } }
   if (a === 'field') { pad.field = b.dataset.f; pad[pad.field] = ''; }
