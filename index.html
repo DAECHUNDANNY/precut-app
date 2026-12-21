@@ -2733,12 +2733,13 @@ function packingJob() {
   });
   const split = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
   const pos = split(job.po), names = split(job.name);
-  const pick = (all, k, whole) => all.length === orders.length ? all[k] : String(whole || '');
+  const many = new Set(job.items.map(i => i.order).filter(Boolean)).size > 1;      // 여러 오더가 한 작업이면 다른 오더의 PO·컬렉션을 끌어오지 않는다
+  const pick = (all, k, whole) => all.length === orders.length ? all[k] : many ? '' : String(whole || '');
   const info = {};
   orders.forEach((o, k) => {
     if (job.orders) { info[o] = {po:infoOf(o).po || '', name:infoOf(o).name || ''}; return; }
     info[o] = {po:pick(pos, k, job.po), name:pick(names, k, job.name)};
-    if (job.drop && orders.length > 1) {          // 드롭십은 구좌마다 PO·컬렉션이 다르다
+    if (job.drop) {                               // 드롭십은 구좌마다 PO·컬렉션이 다르다 (입력한 오더가 하나뿐이어도)
       const t = fillInfo({buyer:job.buyer, dest:job.dest, po:'', name:'', items:[{order:o}]});
       if (t.po) info[o].po = t.po;
       if (t.name) info[o].name = t.name;
@@ -3166,10 +3167,10 @@ function handoff() {
   const ent = entries().list, items = [], pj = packingJob();
     job.items.forEach((it, k) => { const m = new Map();
       (ent[k] || []).forEach(r => { for (let c = r.s; c <= r.e && c - r.s < 500; c++) m.set(c, (m.get(c) || 0) + (+r.ea || 0)); });
-      if (m.size) { const o1 = (Packing.ordersIn(it.order || '')[0] || it.order || ''), inf = (job.orders || (job.drop && pj.orders.length > 1)) ? (pj.info[o1] || {}) : (job.drop ? {po:job.po || '', name:job.name || ''} : {});   // 합본·드롭십은 구좌마다 PO·컬렉션이 다르다
+      if (m.size) { const o1 = (Packing.ordersIn(it.order || '')[0] || it.order || ''), inf = (job.orders || job.drop) ? (pj.info[o1] || {}) : {};   // 합본·드롭십은 구좌마다 PO·컬렉션이 다르다
         items.push({code:itemName(it.kind), order:o1, po:inf.po || '', name:inf.name || '', packs:[...m].sort((x, y) => x[0] - y[0]).map(([ct, ea]) => ({ct, ea}))}); } });
     if (!items.length) return null;
-    const ho = {v:1, t:Date.now(), buyer:job.buyer, label:BUYERS[job.buyer], po:job.po || '', items, drop:!!job.drop, cons:job.drop ? who(job.label || '') : ''};
+    const ho = {v:1, t:Date.now(), buyer:job.buyer, label:BUYERS[job.buyer], po:job.drop && new Set(job.items.map(i => i.order).filter(Boolean)).size > 1 ? '' : job.po || '', items, drop:!!job.drop, cons:job.drop ? who(job.label || '') : ''};
   const compact = {v:1, t:ho.t, b:ho.buyer, l:ho.label, p:ho.po, d:ho.drop ? 1 : 0, c:ho.cons, i:items.map(x => [x.code, x.packs.map(q => [q.ct, q.ea]), x.order, x.po, x.name])};
   return {ho, compact};
 }
