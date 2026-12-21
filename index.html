@@ -2882,7 +2882,9 @@ function buildPdf(images, data) {
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
   obj(2, `<< /Type /Pages /Count ${images.length} /Kids [${images.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] >>`);
   images.forEach((im, i) => {
-    const p = 3 + i * 3, draw = 'q 595.28 0 0 841.89 0 0 cm /Im Do Q';
+    // fit: A4 가 아닌 그림(카톤 요약)은 비율을 지켜 위쪽 가운데에 놓는다
+    const p = 3 + i * 3, k = im.fit ? Math.min(595.28 / im.w, 841.89 / im.h) : 0, dw = k ? im.w * k : 595.28, dh = k ? im.h * k : 841.89,
+      draw = `q ${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${((595.28 - dw) / 2).toFixed(2)} ${(841.89 - dh).toFixed(2)} cm /Im Do Q`;
     obj(p, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im ${p + 2} 0 R >> >> /Contents ${p + 1} 0 R >>`);
     obj(p + 1, `<< /Length ${draw.length} >>`, draw);
     obj(p + 2, `<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bytes.length} >>`, im.bytes);
@@ -2910,6 +2912,7 @@ async function exportFiles() {
   const {parts, failed} = await documentParts(), images = parts.flatMap(p => p.images);
   const csv = resultCsv();
   const files = [new File([buildPdf(images, csv)], base + '.pdf', {type:'application/pdf'})];
+  files.pageImgs = images; files.csv = csv;
   let notes = [...failed];
   if (hasPacking() && csv) {
     try {                                   // 엑셀은 [파일 저장] 때만 휴대폰에 함께 남긴다
@@ -2976,7 +2979,7 @@ function paintSend(msg) {
   if (msg !== undefined) sendMsg = msg;
   const s = job.sent || {}, stale = changed(), done = stale ? {} : (s.done || {});
   const share = $('#pbar [data-x=share]');
-  if (share && ready.length) share.textContent = stale ? '다시 보내기' : complete() ? '한 번 더 보내기' : DRIVE_URL ? '보내기 (카톡 + 드라이브)' : '카톡에 요약 사진+패킹리스트 PDF 보내기';
+  if (share && ready.length) share.textContent = stale ? '다시 보내기' : complete() ? '한 번 더 보내기' : DRIVE_URL ? '보내기 (카톡 + 드라이브)' : '카톡에 패킹리스트 PDF 보내기 (1쪽 요약)';
   const names = ready.length ? driveNames() : [];
   const marks = names.map(([label, name]) => `<span class="${done[name] ? 'ok' : ''}">${done[name] ? '✔' : '○'} ${label}</span>`).join('');
   const state = !DRIVE_URL ? '아직 연결 전' : uploading ? uploading : complete() ? `✔ 올림 ${(s.at || '').split(' ')[1] || ''}` : stale ? '다시 보내야 함' : s.error ? esc(s.error) : '보내기 전';
@@ -3100,6 +3103,9 @@ async function prepareFiles() {
     const pic = await Send.summary(summaryData()); if (run !== making) return;
     files.image = new File([pic], '01 카톤요약 ' + Send.clean(`총${entries().use.size}CT ${orderList().join(' ')}`).slice(0, 56) + '.jpg', {type:'image/jpeg'});
     files.imageUrl = URL.createObjectURL(files.image);
+    // 카톡용 PDF: 맨 앞 쪽이 카톤 요약, 이어서 수기 패킹리스트 (드라이브·본사용 PDF 는 그대로)
+    const bmp = await createImageBitmap(pic), sum = {w:bmp.width, h:bmp.height, bytes:new Uint8Array(await pic.arrayBuffer()), fit:true}; bmp.close();
+    files.kakaoPdf = new File([buildPdf([sum, ...files.pageImgs], files.csv)], files[0].name, {type:'application/pdf'});
     ready = files; document.querySelectorAll('[data-x=share],[data-x=save],[data-x=docs]').forEach(b => b.disabled = false);
     paintSend(); packNotes(files.notes);
     if (autoUp === job.id) { autoUp = ''; setTimeout(upload, 0); }        // 첫 화면의 [안 올라간 건] 에서 왔다
@@ -3154,8 +3160,8 @@ async function shareOrSave(files) {
   return false;
 }
 // 카톡 한 번에: 카톤 요약 사진이 맨 앞, 이어서 수기 패킹리스트 장별 사진
-// 카톡 한 번에: 카톤 요약 사진이 맨 앞, 이어서 수기 패킹리스트 PDF
-const kakaoFiles = () => [ready.image, ready.find(f => /\.pdf$/.test(f.name))].filter(Boolean);
+// 카톡에는 PDF 한 개: 1쪽 카톤 요약, 이어서 수기 패킹리스트 (사진과 PDF 를 섞으면 카톡이 PDF 를 빼 버린다)
+const kakaoFiles = () => [ready.kakaoPdf];
 // [보내기]: 카톡에는 카톤 요약 사진 + 수기 패킹리스트 PDF 를 한 번에, 드라이브에는 서류. 공유창은 누른 그 순간에 열어야 해서 올리기는 뒤에서 같이 돈다
 async function shareFiles() {
   if (!okToSend('보내기')) return;
@@ -3172,7 +3178,7 @@ async function shareFiles() {
   sharing_ = false;
   if (ok) { (job.sent ||= {}).kakao = nowText(); lock(); save(); step(2); }
   upPaint();
-  paintSend(ok === false ? '파일을 저장했습니다 · 카톡에서 요약 사진과 PDF 를 같이 선택해 보내 주세요' : '');
+  paintSend(ok === false ? 'PDF 를 저장했습니다 · 카톡에서 파일로 보내 주세요' : '');
 }
 // 비상: 패킹리스트를 예전처럼 따로 보낸다 (PDF + 엑셀받기: 크롬은 ZIP·엑셀 공유를 막는다)
 async function shareDocs() {
