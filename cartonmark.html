@@ -273,7 +273,7 @@ details.card.more{padding:6px 14px}
 
   // 가득 찬 박스 1개 수량 (앤도버는 UNIT, 라일리는 EA. 40FT 실제 패킹리스트 최빈값)
   const FULL = {
-    andover: {'5':13, '10':10, '2S':10, 'FQ':{21:5,24:5,25:5,26:5,27:5,28:4,30:4,33:3,36:3}, 'F8':{30:8,36:6}},
+    andover: {'5':13, '10':10, '2S':10, 'FQ':{21:5,23:5,24:5,25:5,26:5,27:5,28:4,29:4,30:4,33:3,36:3}, 'F8':{30:8,36:6}},
     riley: {'5':200, '10':50, 'RP':40, 'FQ':{12:40,18:28,21:26,24:21,32:14,36:12}},
   };
   // 주간 리스트 수량으로 어림한 박스 수
@@ -1487,7 +1487,8 @@ async function sendReview() {
     await loadSheet();
     if (!takeHandoff()) throw new Error('넘겨받은 작업이 없습니다');
     const labels = numbering().cartons.flatMap(c => entriesOf(c)).map(e => ({no:e.no, parts:(e.pd ? e.parts : [e]).map(p => ({code:p.item.code, ea:+p.ea || 0})),
-      nobc:(e.pd ? e.parts : [e]).some(p => !normBarcode(p.item.barcode).ok), svg:svgOf(S.brand, e, 4)}));
+      nobc:(e.pd ? e.parts : [e]).some(p => !normBarcode(p.item.barcode).ok), svg:svgOf(S.brand, e, 4),
+      ops:labelOps(S.brand, e), fw:BRANDS[S.brand].w, fh:BRANDS[S.brand].h, copies:e.copies || BRANDS[S.brand].copies, brand:S.brand}));
     reply({labels});
   } catch (err) { reply({error:err.message}); }
 }

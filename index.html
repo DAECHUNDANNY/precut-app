@@ -1708,6 +1708,58 @@ window.Send = (function () {
     async function page(c) { const b = new Uint8Array(await (await jpeg(c, 0.82)).arrayBuffer()); const out = {w:c.width, h:c.height, bytes:b}; c.width = c.height = 0; return out; }
   }
 
+  // ---------- 본사 출력용 PDF: 올바른라벨 A4 가로 칸 라벨지에 그대로 ----------
+  // 앤도버 = AL002 (2칸, 칸 129.52 x 201mm), 라일리 = 4칸 (칸 140 x 99.1mm). 칸 위치는 지금 쓰는 라벨 프로그램(30번 계열)에서 실제 인쇄로 맞춘 값이다.
+  // 라벨 한 장의 그림(100x150 / 150x100mm)을 칸 안에 가운데로 앉힌다. 같은 카톤의 장수(copies)는 이웃한 칸에 연달아 놓는다.
+  const SHEET = {
+    andover: {cells:[[15.67, 4], [155.52, 4]], w:129.52, h:201, pad:3},
+    riley:   {cells:[[8.5, 5.9], [148.5, 5.9], [8.5, 105.0], [148.5, 105.0]], w:140, h:99.1, pad:3},
+  };
+  function printPdf(list) {
+    const MM = 72 / 25.4, W = 297 * MM, H = 210 * MM, parts = [], offs = [];
+    let len = 0;
+    const add = s => { parts.push(s); len += s.length; };
+    const obj = (n, s) => { offs[n] = len; add(`${n} 0 obj\n${s}\nendobj\n`); };
+    const sheet = l => SHEET[l.brand] || SHEET.andover, cut = {};
+    const slots = [];                                  // 한 칸에 한 장씩: {l, page, cell}
+    let page = -1, used = 0, kind = '';
+    list.forEach(l => {
+      const sh = sheet(l), n = sh.cells.length;
+      if (kind !== l.brand) { kind = l.brand; used = n; }            // 바이어가 바뀌면 새 쪽
+      for (let c = 0; c < (l.copies || 1); c++) {
+        if (used >= n) { page++; used = 0; }
+        slots.push({l, page, cell:used++});
+      }
+    });
+    const pages = page + 1, pageObj = i => 5 + i * 2, contObj = i => 6 + i * 2, streams = Array.from({length:pages}, () => []);
+    slots.forEach(({l, page: pg, cell}) => {
+      const sh = sheet(l), [cx, cy] = sh.cells[cell];
+      const k = Math.min((sh.w - 2 * sh.pad) / l.fw, (sh.h - 2 * sh.pad) / l.fh), ox = cx + (sh.w - l.fw * k) / 2, oy = cy + (sh.h - l.fh * k) / 2;
+      const out = streams[pg];
+      l.ops.forEach(o => {
+        if (o.t === 'rect') out.push(`${((ox + o.x * k) * MM).toFixed(2)} ${(H - (oy + (o.y + o.h) * k) * MM).toFixed(2)} ${(o.w * k * MM).toFixed(2)} ${(o.h * k * MM).toFixed(2)} re f`);
+        else out.push(`BT /F${o.bold ? 2 : 1} ${(o.size * k).toFixed(2)} Tf ${((ox + o.x * k) * MM).toFixed(2)} ${(H - (oy + o.y * k) * MM).toFixed(2)} Td (${String(o.s).replace(/[^\x20-\x7e]/g, '?').replace(/([\\()])/g, '\\$1')}) Tj ET`);
+      });
+    });
+    add('%PDF-1.4\n');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, `<< /Type /Pages /Kids [${streams.map((_, i) => pageObj(i) + ' 0 R').join(' ')}] /Count ${pages} >>`);
+    obj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    obj(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    streams.forEach((out, i) => {
+      const body = '0 g\n' + out.join('\n');
+      obj(pageObj(i), `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W.toFixed(2)} ${H.toFixed(2)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contObj(i)} 0 R >>`);
+      obj(contObj(i), `<< /Length ${body.length} >>\nstream\n${body}\nendstream`);
+    });
+    const xref = len, total = 5 + pages * 2;
+    let x = `xref\n0 ${total}\n0000000000 65535 f \n`;
+    for (let n = 1; n < total; n++) x += String(offs[n]).padStart(10, '0') + ' 00000 n \n';
+    add(x + `trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+    const str = parts.join(''), u = new Uint8Array(str.length);
+    for (let i = 0; i < str.length; i++) u[i] = str.charCodeAt(i) & 255;
+    return {blob:new Blob([u], {type:'application/pdf'}), pages, labels:slots.length};
+  }
+
   // ---------- 드라이브 ----------
   const b64 = async blob => { const u = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
   async function post(url, body) {
@@ -1725,7 +1777,7 @@ window.Send = (function () {
   }
   const clean = s => String(s || '').replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim();
   const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36) + '.' + s.length; };
-  return {summary, labels, review, post, b64, clean, hash};
+  return {summary, labels, review, printPdf, SHEET, post, b64, clean, hash};
 })();
 </script>
 <script>
@@ -2945,7 +2997,7 @@ async function exportFiles() {
 let DRIVE_URL = "https://script.google.com/macros/s/AKfycbwrLgsClW3eSJeKN8a-Oj7osoCBQ05MYGvzaCDz7-xald1XGMyT50oGGDCoKr4ZqQ2T/exec";                              // 드라이브 서버(Apps Script 웹 앱) 주소. 배포할 때 넣는다
 const CODE_KEY = 'precut2-code';
 const driveCode = () => { try { return localStorage.getItem(CODE_KEY) || ''; } catch (_) { return ''; } };
-let reviewing = null, reviewFile = null, reviewError = '', reason = '', uploading = null, sendMsg = '';
+let reviewing = null, reviewFile = null, printFile = null, reviewError = '', reason = '', uploading = null, sendMsg = '';
 const nowText = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const oldList = () => { try { return Object.values(JSON.parse(localStorage.getItem(OLD_KEY) || '{}')); } catch (_) { return []; } };
 const seenIds = () => { const v = ls.get(KEY + '-seen'); return Array.isArray(v) ? v : []; };
@@ -2972,17 +3024,24 @@ function summaryData() {
   return {buyer:buyerTitle(), ship, orders:o.join(', '), total:use.size, acc:accOf(), rows:rows.filter(r => r[2]), done:nowText()};
 }
 // 카톤마크 검토본(PDF). 라벨은 카톤마크 화면에서 받아 오므로 실제 출력과 같다
-async function makeReview(run, name) {
-  reviewFile = null; reviewError = '';
+async function makeReview(run, name, printName) {
+  reviewFile = null; printFile = null; reviewError = '';
   const h = handoff(); if (!h) return;
   const units = {}; job.items.forEach(it => { units[itemName(it.kind)] = {name:category(it.kind), bpu:+it.bpu || 0}; });
   const info = {title:`${buyerTitle()} ${orderList().join(', ')}`.slice(0, 60), sub:`${job.name || ''}  ·  작업일 ${job.date || ''}  ·  패킹 등록 값으로 만든 라벨입니다`};
   const list = await Send.labels(h.compact);
+  if (printName) {                               // 본사 출력용: 라벨지(AL002 2칸 등) 칸에 맞춘 PDF
+    const pr = Send.printPdf(list);
+    if (run !== making) return;
+    printFile = new File([pr.blob], printName, {type:'application/pdf'});
+  }
+  if (!name) return;
   const out = await Send.review(info, list, code => units[code]);
   if (run !== making) return;
   reviewFile = new File([buildPdf(out.pages)], name, {type:'application/pdf'});
 }
 const wantsReview = () => !job.maker && (job.buyer === 'andover' || job.buyer === 'riley');
+const wantsPrint = () => job.buyer === 'andover' || job.buyer === 'riley';        // 마코워(드롭십)도 앤도버 라벨 양식
 function sendBoxHtml() {
   return `<div id="sendbox" class="card"></div>
     <details id="emg"${DRIVE_URL ? '' : ' open'}><summary>⚠ 연동이 안 될 때 (비상)</summary>
@@ -3007,11 +3066,13 @@ function paintSend(msg) {
       <div class="marks">${DRIVE_URL ? marks : ''}</div></div></div>
     <div class="sact">${act}${sendMsg ? `<p>${esc(sendMsg)}</p>` : ''}</div>`;
 }
+const printNameOf = base => `카톤마크 출력용 ${job.buyer === 'riley' ? '4칸' : 'AL002 2칸'} ${base}.pdf`;
 function driveNames() {
   const base = ready[0].name.replace(/\.pdf$/, '').replace(/^프리컷패킹리스트 /, '');
   const out = [['패킹리스트', ready[0].name]];
   const x = ready.find(f => /\.xlsx$/.test(f.name)); if (x) out.push(['엑셀', x.name]);
   if (wantsReview()) out.push(['카톤마크', `카톤마크 검토 ${base}.pdf`]);
+  if (wantsPrint()) out.push(['라벨 출력용', printNameOf(base)]);
   return out;
 }
 // 올리는 동안은 화면 전체로 알린다: 카톡을 보내고 돌아온 사람이 앱을 끄지 않게
@@ -3068,7 +3129,7 @@ async function upload() {
       if (upov) { upov.cur = name; upPaint(); }
       try {
         let file = files.find(f => f.name === name);
-        if (!file) { await reviewing; file = reviewFile; if (!file) throw new Error('카톤마크 검토본을 만들지 못했습니다' + (reviewError ? ': ' + reviewError : '')); }
+        if (!file) { await reviewing; const isPrint = /^카톤마크 출력용/.test(name); file = isPrint ? printFile : reviewFile; if (!file) throw new Error((isPrint ? '출력용 라벨 PDF' : '카톤마크 검토본') + '를 만들지 못했습니다' + (reviewError ? ': ' + reviewError : '')); }
         const rest = names.map(n => n[1]).filter(n => n !== name && !s.done[n]);
         await Send.post(DRIVE_URL, {action:'savedoc', code, ...where, name, data:await Send.b64(file), revised:s.rev > 1, reason:s.reason, keep:rest.length ? [] : names.map(n => n[1])});
         s.done[name] = true; save();
@@ -3111,7 +3172,7 @@ function handoff() {
 }
 
 async function prepareFiles() {
-  const run = ++making; ready = []; agreed = false; reason = ''; sendMsg = ''; reviewFile = null; reviewError = ''; reviewing = null;
+  const run = ++making; ready = []; agreed = false; reason = ''; sendMsg = ''; reviewFile = null; printFile = null; reviewError = ''; reviewing = null;
   paintSend();
   try {
     const files = await exportFiles(); if (run !== making) return;
@@ -3123,7 +3184,7 @@ async function prepareFiles() {
     ready = files; document.querySelectorAll('[data-x=share],[data-x=save],[data-x=docs]').forEach(b => b.disabled = false);
     paintSend(); packNotes(files.notes);
     if (autoUp === job.id) { autoUp = ''; setTimeout(upload, 0); }        // 첫 화면의 [안 올라간 건] 에서 왔다
-    if (wantsReview()) { const n = driveNames().at(-1)[1]; reviewing = makeReview(run, n).catch(e => { reviewError = e.message; }); }
+    if (wantsReview() || wantsPrint()) { const nm = driveNames(), rv = wantsReview() ? nm.find(n => /^카톤마크 검토/.test(n[1]))[1] : '', pn = wantsPrint() ? nm.find(n => /^카톤마크 출력용/.test(n[1]))[1] : ''; reviewing = makeReview(run, rv, pn).catch(e => { reviewError = e.message; }); }
   } catch (e) { const b = $('#pbar [data-x=share]'); if (b) b.textContent = '파일 실패'; shareHelp('파일을 만들지 못했습니다: ' + esc(e.message)); }
 }
 // PACKING LIST 에서 사람이 확인할 것
@@ -3234,7 +3295,7 @@ document.addEventListener('click', e => {
   saveZip();
 });
 async function saveZip() {                       // 서류를 ZIP 하나로
-  const all = [...ready.filter(f => !/\.html$/.test(f.name)), ...(reviewFile ? [reviewFile] : [])];
+  const all = [...ready.filter(f => !/\.html$/.test(f.name)), ...(reviewFile ? [reviewFile] : []), ...(printFile ? [printFile] : [])];
   const entries = await Promise.all(all.map(async f => [f.name, new Uint8Array(await f.arrayBuffer())]));
   const zip = new File([Packing.zip(entries)], ready[0].name.replace(/\.pdf$/, '.zip'), {type:'application/zip'});
   download([zip]); lock(); toast('ZIP 1개를 다운로드 폴더에 저장했습니다');
