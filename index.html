@@ -1712,8 +1712,9 @@ window.Send = (function () {
   // 앤도버 = AL002 (2칸, 칸 129.52 x 201mm), 라일리 = 4칸 (칸 140 x 99.1mm). 칸 위치는 지금 쓰는 라벨 프로그램(30번 계열)에서 실제 인쇄로 맞춘 값이다.
   // 라벨 한 장의 그림(100x150 / 150x100mm)을 칸 안에 가운데로 앉힌다. 같은 카톤의 장수(copies)는 이웃한 칸에 연달아 놓는다.
   const SHEET = {
-    andover: {cells:[[15.67, 4], [155.52, 4]], w:129.52, h:201, pad:3},
-    riley:   {cells:[[8.5, 5.9], [148.5, 5.9], [8.5, 105.0], [148.5, 105.0]], w:140, h:99.1, pad:3},
+    // left = 칸 왼쪽 끝에서 글자 시작까지(NAS 참고 엑셀: 앤도버 18.339-15.67, 라일리 14.232-8.5), cap = 참고 엑셀과 같은 글자 크기 배율
+    andover: {cells:[[15.67, 4], [155.52, 4]], w:129.52, h:201, pad:3, left:2.67, cap:1.02},
+    riley:   {cells:[[8.5, 5.9], [148.5, 5.9], [8.5, 105.0], [148.5, 105.0]], w:140, h:99.1, pad:2, left:5.73, cap:1.06},
   };
   function printPdf(list) {
     const MM = 72 / 25.4, W = 297 * MM, H = 210 * MM, parts = [], offs = [];
@@ -1734,7 +1735,9 @@ window.Send = (function () {
     const pages = page + 1, pageObj = i => 5 + i * 2, contObj = i => 6 + i * 2, streams = Array.from({length:pages}, () => []);
     slots.forEach(({l, page: pg, cell}) => {
       const sh = sheet(l), [cx, cy] = sh.cells[cell];
-      const k = Math.min((sh.w - 2 * sh.pad) / l.fw, (sh.h - 2 * sh.pad) / l.fh), ox = cx + (sh.w - l.fw * k) / 2, oy = cy + (sh.h - l.fh * k) / 2;
+      const [ix0, iy0, ix1, iy1] = l.ink || [0, 0, l.fw, l.fh], iw = ix1 - ix0, ih = iy1 - iy0;
+      const k = Math.min(sh.cap, (sh.w - sh.left - sh.pad) / iw, (sh.h - 2 * sh.pad) / ih);
+      const ox = cx + sh.left - ix0 * k, oy = cy + (sh.h - ih * k) / 2 - iy0 * k;       // 가로는 참고 엑셀처럼 왼쪽 맞춤, 세로는 가운데
       const out = streams[pg];
       l.ops.forEach(o => {
         if (o.t === 'rect') out.push(`${((ox + o.x * k) * MM).toFixed(2)} ${(H - (oy + (o.y + o.h) * k) * MM).toFixed(2)} ${(o.w * k * MM).toFixed(2)} ${(o.h * k * MM).toFixed(2)} re f`);

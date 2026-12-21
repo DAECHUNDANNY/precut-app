@@ -566,7 +566,7 @@ function pdropAndover(e) {                     // 참고본: (1201) JN HARPER ·
   const xoff = (WPT - 282 * k) / 2, yoff = (HPT - inkH(L)) / 2 + 0.72 * 17.2 * k, ops = [];
   const X = xr => (xoff + (xr - 52) * k) * PT, Yb = yr => (yoff + yr * k) * PT, S1 = (sz) => sz * k * FKP;
   const T = (xr, yr, str, size, bold) => { if (str) ops.push({t:'text', x:X(xr), y:Yb(yr), s:String(str), size:S1(size), bold:!!bold}); };
-  const TR = (xr, yr, str, size, bold) => { if (str) ops.push({t:'text', x:X(xr) - textW(str, S1(size), !!bold), y:Yb(yr), s:String(str), size:S1(size), bold:!!bold}); };
+  const TR = (xr, yr, str, size, bold) => { if (str) ops.push({t:'text', x:X(52 + (xr - 52) * (S.wide || 1)) - textW(str, S1(size), !!bold), y:Yb(yr), s:String(str), size:S1(size), bold:!!bold}); };   // S.wide: 본사 출력용(AL002)은 숫자·단위 칸을 참고 엑셀처럼 넓게
   const fitSz = (str, xr, base, bold, minK) => { const room = B.w - X(xr) - 7, w = textW(str, S1(base), bold); return w > room ? Math.max(base * room / w, base * minK) : base; };   // 라벨 오른쪽 끝에서 7mm 안쪽에 들어오게 글자 크기를 줄인다
   T(52.6, L.at.name, cn.l1, fitSz(cn.l1, 52.6, 17.2, true, 0.5), true); if (!cn.noAF) T(52.6, L.at.af, 'ANDOVER FABRICS INC', 17.2, true);
   T(52.0, L.at.style, 'STYLE: A', 13.4);
@@ -1479,6 +1479,15 @@ document.addEventListener('change', async e => {
   if (e.target.id !== 'file' || !e.target.files.length) return;
   try { load(await readFile(e.target.files[0])); S.setupOpen = true; render(); } catch (err) { S.msg = '파일을 읽지 못했습니다: ' + err.message; render(); }
 });
+// 라벨 글자·막대가 실제로 차지하는 네모(mm): 칸 크기에 맞춰 놓을 때 쓴다 [왼, 위, 오른, 아래]
+function inkOf(ops) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  ops.forEach(o => { let a, b, c, d;
+    if (o.t === 'rect') { a = o.x; b = o.y; c = o.x + o.w; d = o.y + o.h; }
+    else { const h = o.size * PT; a = o.x; c = o.x + textW(String(o.s), o.size, !!o.bold); b = o.y - 0.78 * h; d = o.y + 0.22 * h; }
+    x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d); });
+  return [x0, y0, x1, y1];
+}
 // 패킹앱의 '카톤마크 검토본': 카톤마다 라벨 그림(SVG)을 만들어 돌려준다
 async function sendReview() {
   const reply = m => parent.postMessage({type:'cm-review', ...m}, location.origin);
@@ -1488,7 +1497,7 @@ async function sendReview() {
     if (!takeHandoff()) throw new Error('넘겨받은 작업이 없습니다');
     const labels = numbering().cartons.flatMap(c => entriesOf(c)).map(e => ({no:e.no, parts:(e.pd ? e.parts : [e]).map(p => ({code:p.item.code, ea:+p.ea || 0})),
       nobc:(e.pd ? e.parts : [e]).some(p => !normBarcode(p.item.barcode).ok), svg:svgOf(S.brand, e, 4),
-      ops:labelOps(S.brand, e), fw:BRANDS[S.brand].w, fh:BRANDS[S.brand].h, copies:e.copies || BRANDS[S.brand].copies, brand:S.brand}));
+      ...(() => { S.wide = S.brand === 'andover' && S.pdrop ? 1.205 : 0; try { const ops = labelOps(S.brand, e); return {ops, ink:inkOf(ops)}; } finally { S.wide = 0; } })(), fw:BRANDS[S.brand].w, fh:BRANDS[S.brand].h, copies:e.copies || BRANDS[S.brand].copies, brand:S.brand}));
     reply({labels});
   } catch (err) { reply({error:err.message}); }
 }
