@@ -2910,6 +2910,8 @@ async function exportFiles() {
   const {parts, failed} = await documentParts(), images = parts.flatMap(p => p.images);
   const csv = resultCsv();
   const files = [new File([buildPdf(images, csv)], base + '.pdf', {type:'application/pdf'})];
+  // 카톡으로 한 번에 보낼 수기 패킹리스트 장별 사진 (카톤 요약 사진 다음에 붙는다)
+  files.pages = images.map((im, i) => new File([im.bytes], `${String(i + 2).padStart(2, '0')} 수기 패킹리스트 ${i + 1}-${images.length}.jpg`, {type:'image/jpeg'}));
   let notes = [...failed];
   if (hasPacking() && csv) {
     try {                                   // 엑셀은 [파일 저장] 때만 휴대폰에 함께 남긴다
@@ -2976,7 +2978,7 @@ function paintSend(msg) {
   if (msg !== undefined) sendMsg = msg;
   const s = job.sent || {}, stale = changed(), done = stale ? {} : (s.done || {});
   const share = $('#pbar [data-x=share]');
-  if (share && ready.length) share.textContent = stale ? '다시 보내기' : complete() ? '한 번 더 보내기' : DRIVE_URL ? '보내기 (카톡 + 드라이브)' : '카톡에 요약 사진 보내기';
+  if (share && ready.length) share.textContent = stale ? '다시 보내기' : complete() ? '한 번 더 보내기' : DRIVE_URL ? '보내기 (카톡 + 드라이브)' : '카톡에 요약+패킹리스트 사진 보내기';
   const names = ready.length ? driveNames() : [];
   const marks = names.map(([label, name]) => `<span class="${done[name] ? 'ok' : ''}">${done[name] ? '✔' : '○'} ${label}</span>`).join('');
   const state = !DRIVE_URL ? '아직 연결 전' : uploading ? uploading : complete() ? `✔ 올림 ${(s.at || '').split(' ')[1] || ''}` : stale ? '다시 보내야 함' : s.error ? esc(s.error) : '보내기 전';
@@ -3098,7 +3100,7 @@ async function prepareFiles() {
   try {
     const files = await exportFiles(); if (run !== making) return;
     const pic = await Send.summary(summaryData()); if (run !== making) return;
-    files.image = new File([pic], Send.clean(`총${entries().use.size}CT ${orderList().join(' ')}`).slice(0, 60) + '.jpg', {type:'image/jpeg'});
+    files.image = new File([pic], '01 카톤요약 ' + Send.clean(`총${entries().use.size}CT ${orderList().join(' ')}`).slice(0, 56) + '.jpg', {type:'image/jpeg'});
     files.imageUrl = URL.createObjectURL(files.image);
     ready = files; document.querySelectorAll('[data-x=share],[data-x=save],[data-x=docs]').forEach(b => b.disabled = false);
     paintSend(); packNotes(files.notes);
@@ -3153,7 +3155,11 @@ async function shareOrSave(files) {
   shareHelp(`파일을 바로 보내지 못해 다운로드 폴더에 저장했습니다.<br>카톡 대화방 <b>[+] → 파일</b>에서 보내 주세요.<br><b>${files.map(f => esc(f.name)).join('<br>')}</b><br><small>${esc(why)} · ${esc((navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome)[\/ ]?[\d.]*/g) || ['기타']).join(' '))}</small>`);
   return false;
 }
-// [보내기]: 카톡에는 요약 사진 1장, 드라이브에는 서류. 공유창은 누른 그 순간에 열어야 해서 올리기는 뒤에서 같이 돈다
+// 카톡 한 번에: 카톤 요약 사진이 맨 앞, 이어서 수기 패킹리스트 장별 사진
+// 크롬 공유는 한 번에 10개까지라 10장씩 끊는다 (넘치면 [나머지 보내기])
+const kakaoChunks = () => { const all = [ready.image, ...(ready.pages || [])], out = []; for (let i = 0; i < all.length; i += 10) out.push(all.slice(i, i + 10)); return out; };
+let moreIdx = 1;
+// [보내기]: 카톡에는 카톤 요약 사진 + 수기 패킹리스트 사진을 한 번에, 드라이브에는 서류. 공유창은 누른 그 순간에 열어야 해서 올리기는 뒤에서 같이 돈다
 async function shareFiles() {
   if (!okToSend('보내기')) return;
   if (DRIVE_URL && !driveCode()) {
@@ -3163,13 +3169,24 @@ async function shareFiles() {
   }
   $('#sharehelp')?.remove();
   sharing_ = true;
-  const sharing = shareOrSave([ready.image]);
+  moreIdx = 1;
+  const sharing = shareOrSave(kakaoChunks()[0]);
   upload();
   const ok = await sharing;
   sharing_ = false;
   if (ok) { (job.sent ||= {}).kakao = nowText(); lock(); save(); step(2); }
   upPaint();
-  paintSend(ok === false ? '사진을 저장했습니다 · 카톡에서 직접 보내 주세요' : '');
+  paintSend(ok === false ? '사진을 저장했습니다 · 카톡에서 번호 순서대로 한꺼번에 선택해 보내 주세요' : '');
+  if (ok) moreHelp();
+}
+function moreHelp() {
+  const rest = kakaoChunks().slice(moreIdx), n = rest.reduce((a, c) => a + c.length, 0);
+  if (!n) return;
+  shareHelp(`사진이 많아 <b>${n}장</b>이 남았습니다. 카톡에 먼저 보낸 뒤 아래 버튼을 눌러 이어서 보내 주세요.<div class="chips"><button data-x="sharemore">나머지 ${n}장 보내기</button></div>`);
+}
+async function shareMore() {
+  const c = kakaoChunks()[moreIdx]; if (!c) return;
+  if (await shareOrSave(c)) { moreIdx++; moreHelp(); }
 }
 // 비상: 패킹리스트를 예전처럼 따로 보낸다 (PDF + 엑셀받기: 크롬은 ZIP·엑셀 공유를 막는다)
 async function shareDocs() {
@@ -3188,6 +3205,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-x]'), a = b?.dataset.x; if (!a) return;
   if (a === 'reason') { reason = b.dataset.v; return paintSend(); }
   if (a === 'upclose') return upClose();
+  if (a === 'sharemore') return shareMore();
   if (a === 'upsmall') { upov.small = true; return upPaint(); }
   if (!ready.length) return;
   if (a === 'share') return shareFiles();
