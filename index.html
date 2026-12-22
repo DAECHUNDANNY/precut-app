@@ -480,8 +480,8 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
 
   // 가득 찬 박스 1개 수량 (앤도버는 UNIT, 라일리는 EA. 40FT 실제 패킹리스트 최빈값)
   const FULL = {
-    andover: {'5':13, '10':10, '2S':10, 'FQ':{14:8,15:8,16:7,18:7,19:6,21:5,23:5,24:5,25:5,26:5,27:5,28:4,29:4,30:4,32:3,33:3,36:3,40:3,50:2}, 'F8':{16:14,21:10,24:10,26:10,28:8,30:8,33:6,36:6}},
-    riley: {'5':200, '10':50, 'RP':40, 'FQ':{12:40,18:28,21:26,24:21,32:14,36:12}},
+    andover: {'5':13,'10':10,'2S':10,'1S':13,'3S':10,'FQ':{14:8,15:8,16:7,19:6,21:5,23:5,24:5,25:5,26:5,27:5,28:4,29:4,30:4,32:3,33:3,36:3,40:3,50:2},'F8':{16:14,21:10,24:10,26:10,28:8,30:8,33:6,36:6,4:6}},
+    riley: {'5':200,'10':50,'RP':40,'FQ':{10:50,12:40,15:34,16:30,18:28,19:24,20:26,21:26,22:24,24:21,25:21,26:16,27:18,28:21,30:16,31:14,32:14,33:14,36:12,37:14,40:14,9:56}},
   };
   // 주간 리스트 수량으로 어림한 박스 수
   function estimate(buyer, rows) {
@@ -1544,7 +1544,14 @@ const Numbering = (() => {
     const whole = [...list, me];
     return list.filter(r => !covered(r, whole));
   }
-  const block = (start, size) => Array.from({length:Math.max(1, size || 1) * 1000}, (_, i) => start + i);
+  // 천 단위 자리의 번호 배열은 한 번 만들어 다시 쓴다 (작업을 열 때마다 수십 개를 새로 만들어 휴대폰에서 느렸다. 받은 배열은 고치지 않는다)
+  const blocks = new Map();
+  const block = (start, size) => {
+    const len = Math.max(1, size || 1) * 1000, key = start + ':' + len;
+    let b = blocks.get(key);
+    if (!b) blocks.set(key, b = Array.from({length:len}, (_, i) => start + i));
+    return b;
+  };
   // 아직 번호가 없는 작업에 리스트 순서대로 천 단위 자리를 잡는다. -> Map(id → 시작 번호)
   function plan(all) {
     const list = all.filter(r => !covered(r, all)).sort((a, b) => (a.rank - b.rank) || String(a.id).localeCompare(String(b.id)));
@@ -1801,10 +1808,12 @@ const BUYERS = {andover:'Andover', riley:'Riley', trendfulla:'TrendFulla'};
 const SHOW_TREND = false;
 const TABS = Object.entries(BUYERS).filter(([k]) => SHOW_TREND || k !== 'trendfulla');
 // 1박스 가득 수량: 앤도버는 UNIT, 라일리는 EA (40FT 실제 패킹리스트 최빈값). 트렌드풀라는 SKU 마다 달라 직접 입력
-// 사람이 만든 SR 프리컷 패킹리스트 107개(앤도버·마코워, 2026-12 학습)의 중간 카톤 최빈값. 같은 숫자라도 컬렉션마다 다른 것은 A_FULL_CODE
-const A_FULL = {'5':13,'10':10,'2S':10,'FQ':{14:8,15:8,16:7,18:7,19:6,21:5,23:5,24:5,25:5,26:5,27:5,28:4,29:4,30:4,32:3,33:3,36:3,40:3,50:2},'F8':{16:14,21:10,24:10,26:10,28:8,30:8,33:6,36:6}};
-const A_FULL_CODE = {'FQ-AMER-27':4,'FQ-ELENI-26':3,'FQ-KIND-27':4,'FQ-PANA-32':4,'FQ-SHAD-40':7,'F8-VERM-36':5};
-const R_FULL = {'5':200,'10':50,'RP':40,'FQ':{12:40,18:28,21:26,24:21,32:14,36:12}};
+// gen_full.py 가 SR 사람이 만든 패킹리스트에서 만든 표 (고치지 말고 다시 만든다)
+const A_FULL = {'5':13,'10':10,'2S':10,'1S':13,'3S':10,'FQ':{14:8,15:8,16:7,19:6,21:5,23:5,24:5,25:5,26:5,27:5,28:4,29:4,30:4,32:3,33:3,36:3,40:3,50:2},'F8':{16:14,21:10,24:10,26:10,28:8,30:8,33:6,36:6,4:6}};
+const A_FULL_CODE = {'2S-AMER-40':1,'5-CHAR-42':10,'F8-VERM-36':5,'FQ-AMER-27':4,'FQ-CHAR-18':7,'FQ-ELENI-26':3,'FQ-KIND-27':4,'FQ-PANA-32':4,'FQ-SHAD-40':7};
+const R_FULL = {'5':200,'10':50,'RP':40,'RPN':{21:85},'FQ':{10:50,12:40,15:34,16:30,18:28,19:24,20:26,21:26,22:24,24:21,25:21,26:16,27:18,28:21,30:16,31:14,32:14,33:14,36:12,37:14,40:14,9:56}};
+const R_FULL_CODE = {'10-120-BLACKBOARD-42':46,'10-120-BLEACHED-42':48,'10-120-BOYBLUE-42':48,'10-120-BWHITE-42':48,'10-120-CHAMPAGNE-42':48,'10-120-CHRISTMAS-42':48,'10-120-CLOUD-42':48,'10-120-COBBLESTONE-42':46,'10-120-COTTON-42':48,'10-120-DAHLIARED-42':48,'10-120-IVORY-42':48,'10-120-LECREME-42':48,'10-120-OFFWHITE-42':48,'10-120-OXFORD-42':48,'10-120-PEBBLE-42':48,'10-120-PITCHBLACK-42':48,'10-120-PRETTYPINK-42':48,'10-120-RBLACK-42':48,'10-120-RHOTPINK-42':48,'10-120-RWHITE-42':48,'10-120-SILVER-42':48,'10-120-SONGBIRD-42':48,'10-16510-42':48,'10-16580-42':51,'10-805-WHITE-42':48,'5-120-BOYBLUE-42':192,'5-120-BWHITE-42':192,'5-120-CHRISTMAS-42':192,'5-120-CLOUD-42':192,'5-120-COTTON-42':192,'5-120-IVORY-42':192,'5-120-LECREME-42':192,'5-120-OFFWHITE-42':192,'5-120-PITCHBLACK-42':192,'5-120-RBLACK-42':192,'5-120-RWHITE-42':192,'5-120-SCHOOLHOUSE-42':192,'FQ-15340-21':24,'FQ-15400-21':24,'FQ-15470-21':24,'FQ-15640-21':24,'FQ-15720-15':31,'FQ-15850-15':31,'FQ-15910-21':24,'FQ-15940-21':24,'FQ-16070-9':50,'FQ-16220-27':16,'FQ-16510-22':21,'FQ-16530-21':24,'FQ-16580-21':24,'FQ-16680-21':24,'FQ-16990-26':21,'FQ-17140-28':16,'FQ-17210-26':20,'FQ-17320-21':24,'FQ-17420-21':24,'FQ-17450-21':24,'FQ-17490-21':24,'FQ-17530-21':24,'FQ-17660-24':22,'FQ-17860-27':24,'FQ-18020-21':24,'FQ-18040-21':24,'FQ-18080-24':22,'FQ-18180-24':22,'FQ-5720-18':12,'FQ-GRO120-12':38,'FQ-SAS120-12':34,'FQ-STO120-12':38,'FQ-WAR120-24':20};
+// 표 끝
 
 // 저장: 파일로 직접 열면 저장이 막히는 브라우저가 있어 실패해도 동작은 계속한다
 let canSave = true;
@@ -1840,10 +1849,12 @@ function rawInfo(b, kind) {
     const rest = k.replace(/^(5|10|RP|FQ|F8|2S)-/,'').replace(/-\d+$/,'');
     const color = /^\d{5}[A-Z]?$/.test(rest) ? '' : rest.replace(/^(120|SAS)-?/,'').replace(/120$/,'');
     const make = (name, label, full, rank, small) => ({name, label: color ? `${label} ${color}` : label, color, bpu:1, full, rank, small});
-    if (k.startsWith('5-')) return make('5"', '5인치', R_FULL['5'], 0);
-    if (k.startsWith('10-')) return make('10"', '10인치', R_FULL['10'], 1);
-    if (k.startsWith('RP-')) return make('Jelly Roll', 'Jelly Roll', R_FULL.RP, 2);
-    if ((m = k.match(/^FQ-.*?-(\d+)$/))) return make(`F.Q(${m[1]})`, `F.Q(${m[1]})`, R_FULL.FQ[+m[1]]||0, 3);
+    // 디자인마다 다른 것(R_FULL_CODE: 솔리드 120- 계열, 새 FQ 등)이 개수별 표보다 먼저
+    const ex = (m = k.match(/^(5|10|RP|FQ)-(.+)-(\d+)$/)) ? R_FULL_CODE[`${m[1]}-${m[2]}-${m[3]}`] : 0;
+    if (k.startsWith('5-')) return make('5"', '5인치', ex || R_FULL['5'], 0);
+    if (k.startsWith('10-')) return make('10"', '10인치', ex || R_FULL['10'], 1);
+    if (k.startsWith('RP-')) return make('Jelly Roll', 'Jelly Roll', ex || R_FULL.RPN[m && m[3]] || R_FULL.RP, 2);
+    if ((m = k.match(/^FQ-.*?-(\d+)$/))) return make(`F.Q(${m[1]})`, `F.Q(${m[1]})`, ex || R_FULL.FQ[+m[1]]||0, 3);
     if (k.startsWith('1YD')) { const n = k.replace(/^1YDS?/, '1yds'); return {name:n, label:n, bpu:1, full:0, rank:4, small:true}; }
     if (k.startsWith('1P')) return {name:kind, label:kind, bpu:1, full:0, rank:5, small:true};
     if (k.startsWith('KT')) return {name:kind, label:kind, bpu:1, full:0, rank:6};
@@ -1853,9 +1864,14 @@ function rawInfo(b, kind) {
   const c = kind.match(/\d{1,2}-\d{1,2}-\d{2,4}(-\d+)?/);
   return {name:c ? c[0] : kind, color:c ? c[0] : '', title:kind.split('/')[0], bpu:1, full:0, rank:0};
 }
+const fullKey = (b, kind) => b + '|#|' + itemName(kind);
+function learnFull(it, ea) {
+  memory[fullKey(job.buyer, it.kind)] = ea; memory[job.buyer + '|' + (it.size || '') + '|' + (it.type || it.name)] = ea; ls.set(KEY + '-full', memory);
+}
 function makeItem(b, order, kind, qty) {
   const i = info(b, kind);
-  return {order, kind, ...i, plan:qty, units:qty, packs:[], ea:'', full:i.fixed ? i.full : memory[b+'|'+(i.size||'')+'|'+i.type] || i.full || '',
+  // 한 박스 수량: 이 품목을 직접 고쳐 넣은 값 → SR 표 → (표에 없으면) 예전에 같은 종류에 넣은 값
+  return {order, kind, ...i, plan:qty, units:qty, packs:[], ea:'', full:memory[fullKey(b, kind)] || i.full || memory[b+'|'+(i.size||'')+'|'+i.type] || '',
           start:'', join:0, rows:null};
 }
 
@@ -2358,7 +2374,8 @@ function nextNo(i) {
 }
 // 번호대는 포장 순서가 아니라 품목 순서로 정한다 (SR: 5" x001, 10" x101, 2S x201, FQ x301 …)
 const SIZE_ORDER = ['5', '10', '1S', '2S', '3S', 'FQ', 'F8'];
-const groupOf = it => job.buyer === 'riley' && it.small && !/^1P/i.test(it.kind) ? 'small' : String(it.size || it.type || it.name);
+// 라일리 40FT 는 디자인(품목)마다 새 백 단위 (SR: 5-120-BROWNIE 1001, 5-120-OXFORD 1101 …). 소량품은 한 묶음
+const groupOf = it => job.buyer === 'riley' ? (it.small && !/^1P/i.test(it.kind) ? 'small' : String(it.kind).toUpperCase()) : String(it.size || it.type || it.name);
 const rankOf = it => job.buyer === 'andover' && SIZE_ORDER.includes(it.size) ? SIZE_ORDER.indexOf(it.size) : it.rank ?? 9;
 // 그 종류(색상만 다른 품목 포함)가 차지할 박스 수: 넣은 박스가 있으면 그 수, 없으면 계획으로 어림
 function boxesOf(items) {
@@ -2525,32 +2542,40 @@ const boxUsed = ct => inBox(ct).reduce((s, x) => s + frac(x.it, +x.r.ea || 0), 0
 function fitsIn(ct) {
   const it = job.items[tab], left = planEA(it) - total(it), cap = capOf(it);
   const mine = left > 0 && (!cap || left < cap) ? frac(it, left) : left > 0 ? 0.3 : 0;
-  return job.step === 'seq' && left > 0 && boxUsed(ct) + mine <= 1.0;
+  return job.step === 'seq' && left > 0 && boxUsed(ct) + mine <= 1.05;
 }
 // 계획대로 전부 채우기: SR 의 사람이 만든 패킹리스트(앤도버·마코워)에서 배운 방식
 //  - 한 박스 수량(UNIT) 만큼 꽉 채운 박스는 연속으로, 남는 수량(꼬리)은 낱박스로
 //  - 이어서 번호를 매기는 작업(드롭십·마코워 FCL 이어서 방식)은 꼬리끼리 한 박스 비율 합이 1 이하면 MIX 로 합친다 (오더가 바뀌면 새로)
 //  - 100단위로 번호를 나누는 작업(40FT)은 합치지 않는다 (SR 89건 중 89% 가 안 합침)
-const canAuto = () => job.mode === 'count' && !job.orders && job.buyer === 'andover' && job.items.every(x => !rowsOf(x).length) && job.items.some(x => capOf(x));
+const canAuto = () => job.mode === 'count' && !job.orders && ['andover', 'riley'].includes(job.buyer) && job.items.every(x => !rowsOf(x).length) && job.items.some(x => capOf(x));
 function autoPlan() {
   const out = [];
   let open = null, lastOrder = null;
-  job.items.forEach((it, i) => {
+  // 100단위 작업은 번호대 순서(5" → 10" → 2S → FQ)대로, 이어서 작업은 입력 순서대로 채운다
+  const seq = job.step === 'seq';
+  const walk = job.items.map((_, i) => i);
+  // 라일리 이어서 작업(퀼트샵·드롭십)은 디자인 한 세트(FQ+10"+5")를 한 박스에 담는다
+  const design = it => seq ? (String(it.kind).match(/^[A-Z0-9]+-(.+?)-\d+$/i) || [])[1] || '' : '';
+  if (seq) walk.sort((a, b) => String(job.items[a].order).localeCompare(String(job.items[b].order)) || design(job.items[a]).localeCompare(design(job.items[b])) || a - b);
+  else if (!seq) walk.sort((a, b) => (job.orders ? job.orders.indexOf(job.items[a].order) - job.orders.indexOf(job.items[b].order) : 0) || rankOf(job.items[a]) - rankOf(job.items[b]) || a - b);
+  walk.forEach(i => { const it = job.items[i];
     if (it.gone || rowsOf(it).length) return;
     const cap = capOf(it), plan = planEA(it);
     if (!cap || plan <= 0 || (job.buyer !== 'andover' && job.buyer !== 'riley')) return;
-    if (it.order !== lastOrder) { open = null; lastOrder = it.order; }
+    if (it.order + '|' + design(it) !== lastOrder) { open = null; lastOrder = it.order + '|' + design(it); }
     const nFull = Math.floor(plan / cap), tail = plan - nFull * cap, fresh = [];
     if (nFull) { const s0 = nextNo(i); rowsOf(it).push({s:s0, e:nFull > 1 ? s0 + nFull - 1 : '', ea:cap, mix:false, t:Date.now()}); fresh.push(s0); }
     if (tail) {
       const f = frac(it, tail);
-      if (job.step === 'seq' && open && open.used + f <= 1.0) {
+      // 꼬리 합포: 이어서 작업은 앞 박스에 자리가 있으면, 100단위 작업은 바로 앞 크기의 꼬리 박스에만 (SR: 5" 꼬리 + 10" 꼬리)
+      if (open && open.used + f <= 1.05 && (seq || job.buyer === 'andover')) {
         rowsOf(it).push({s:open.ct, e:'', ea:tail, mix:true, j:1, t:Date.now()}); open.used += f;
       } else {
         const c = nextNo(i); rowsOf(it).push({s:c, e:'', ea:tail, mix:false, t:Date.now()});
-        open = job.step === 'seq' ? {ct:c, used:f} : null;
+        open = {ct:c, used:f};
       }
-    }
+    } else if (!seq) open = null;
     out.push(it.kind);
   });
   return out;
@@ -2626,7 +2651,7 @@ function viewCount() {
   h += rowsOf(it).map((r, k) => { const n = (+r.e || +r.s) - +r.s + 1;
     const mate = n === 1 ? partners(+r.s) : '';              // 같은 번호를 쓰는 다른 품목 = MIX
     return `<div class="line"><span class="tag2 ${r.j || mate ? 'j' : ''}">${mate || r.j ? 'MIX' : n > 1 ? '연속' : '낱박스'}</span><span class="no" data-q="rowedit" data-i="${k}">#${r.s}${n > 1 ? '~' + r.e : ''}${mate ? `<small class="mate">+ ${esc(mate)}</small>` : ''}</span><span class="q" data-q="rowedit" data-i="${k}">${r.ea}${n > 1 ? ' × ' + n : ''} EA</span><button data-q="del" data-i="${k}" aria-label="이 줄 삭제">×</button></div>`; }).join('')
-    || `${canAuto() ? '<button class="autofill big" data-q="autofill">계획대로 전부 채우기 <small>(FQ·5"·10"·2S 한 번에, 고칠 수 있음)</small></button>' : ''}<div class="hint">아래 숫자판으로 수량을 넣고 [추가]를 누르면 카턴 번호가 자동으로 붙습니다.</div>`;
+    || `${canAuto() ? '<button class="autofill big" data-q="autofill">계획대로 전부 채우기 <small>(꽉 찬 박스·남은 수량·번호까지 한 번에, 고칠 수 있음)</small></button>' : ''}<div class="hint">아래 숫자판으로 수량을 넣고 [추가]를 누르면 카턴 번호가 자동으로 붙습니다.</div>`;
   problems(entries().list).forEach(p => h += `<div class="warn">${p}</div>`);
   h += `<div class="chips"><button data-q="next">다음 품목 →</button><button data-q="more">작업 설정</button>${job.buyer === 'riley' ? `<button data-q="acc">${job.acc ? `부자재 ${job.acc} C/T` : '＋ 부자재 카톤'}</button>` : ''}</div></div><div id="setup" hidden>${common()}<div class="chips"><button data-a="delitem">이 품목 빼기</button></div></div></div>`;
   // 숫자판
@@ -2725,7 +2750,8 @@ document.addEventListener('click', e => {
     p.t = Date.now();
     if (same) { same.ea = +same.ea + p.ea; same.t = p.t; } else rowsOf(it).push(p);
     buzz();
-    if (pad.mode === 'run') { it.full = p.ea; if (is1yd(it)) (job.ydCap ||= {})[ydKey(it)] = p.ea; memory[job.buyer + '|' + (it.size || '') + '|' + (it.type || it.name)] = p.ea; ls.set(KEY + '-full', memory); }
+    // 한 박스 수량 배우기: 남은 수량 1박스(꼬리)는 꽉 찬 박스가 아니므로 배우지 않는다 (32 EA 가 한 박스 수량으로 굳던 것)
+    if (pad.mode === 'run' && (p.e || !capOf(it) || p.ea >= capOf(it))) { it.full = p.ea; if (is1yd(it)) (job.ydCap ||= {})[ydKey(it)] = p.ea; learnFull(it, p.ea); }
     toast(same ? `#${p.s} 에 합쳐 ${same.ea} EA` : `#${p.s}${p.e ? '~' + p.e : ''} 추가`); const was = pad.mode; resetPad(); save();
     if (was === 'run') { pad.mode = 'one'; pad.ea = ''; pad.field = 'ea'; }   // 연속 다음은 보통 남은 낱박스
   }
@@ -3742,7 +3768,7 @@ document.addEventListener('change', async e => {
   if (!job) return;
   if (t.dataset.f) { const it = job.items[tab], k = t.dataset.f, v = t.value.replace(/\D/g,''); it[k] = v === '' ? '' : +v;
     if (k==='bpu') it.bpu = it.bpu || 1;
-    if (k==='full') { memory[job.buyer+'|'+(it.size||'')+'|'+(it.type||it.name)] = it.full; ls.set(KEY+'-full', memory); }
+    if (k==='full') learnFull(it, it.full);
     it.join = 0; }
   else if (t.dataset.r !== undefined) job.items[tab].rows[+t.dataset.r][t.dataset.k] = t.value.replace(/\D/g,'');
   else if (t.dataset.oi) infoOf(t.dataset.o)[t.dataset.oi] = t.value.trim();
