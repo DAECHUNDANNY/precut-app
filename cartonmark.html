@@ -1017,7 +1017,7 @@ function render() {
         ${S.pdrop ? `<label class="sm">받는 곳 (라벨 맨 위 이름 — 예: 2GZ, JN HARPER, MAKOWER)</label><input type="text" data-f="cons" value="${esc(S.cons)}" placeholder="받는 곳">` : ''}
         <div class="row2"><div><label class="sm">PO NO${S.brand === 'riley' && !S.pdrop && S.mode === 'main' ? ' (라일리 본선적 = 컬렉션 코드)' : ''}</label><input type="text" data-f="po" value="${esc(S.po)}" placeholder="예: TEST-5000"></div>
         ${S.brand === 'andover' ? `<div><label class="sm">COLLECTION</label><input type="text" data-f="coll" value="${esc(S.coll)}" placeholder="컬렉션 이름"></div>` : ''}</div>
-        ${S.mode === 'main' ? `${(() => { const m = S.items.filter(it => !it.barcode); return m.length ? `<div class="warn" style="margin-top:10px">⚠ <b>바코드가 없는 품목 ${m.length}개</b>: ${m.map(x => esc(x.code)).join(', ')}<br>바코드를 알면 아래 해당 품목의 칸에 숫자를 넣으세요. 모르면 그대로 두면 <b>바코드 없이 번호·내용만</b> 출력됩니다.</div>` : ''; })()}<label class="sm">품목별 카톤 수 (몇 박스인지)</label><div class="ctbl">${S.items.map((it, i) => `<div class="crow" ${!it.barcode ? 'style="flex-wrap:wrap;background:#fff8f0"' : ''}><span>${it.ord ? `<b>${esc(it.ord)}</b> · ` : ''}${esc(it.code)}${!it.barcode ? ' <i class="nb">바코드 없음</i>' : ''}</span><input type="number" inputmode="numeric" data-f="cartons" data-i="${i}" value="${it.cartons || ''}" placeholder="카톤">${!it.barcode ? `<input type="text" inputmode="numeric" data-f="bc" data-i="${i}" value="" placeholder="바코드 숫자 (모르면 비워 둠)" style="width:100%;font-size:17px;height:46px;flex-basis:100%">` : ''}</div>`).join('')}</div>` : ''}
+        ${S.mode === 'main' ? `${(() => { const m = S.items.filter(it => !it.barcode); return m.length ? `<div class="warn" style="margin-top:10px">⚠ <b>바코드가 없는 품목 ${m.length}개</b>: ${m.map(x => esc(x.code)).join(', ')}<br>바코드를 알면 아래 해당 품목의 칸에 숫자를 넣으세요. 모르면 그대로 두면 <b>바코드 없이 번호·내용만</b> 출력됩니다.</div>` : ''; })()}<label class="sm">${S.fromPack || isEd() ? '품목별 카톤 수 (번호가 이미 정해져 있습니다)' : '품목별 카톤 수 (몇 박스인지)'}</label><div class="ctbl">${S.items.map((it, i) => `<div class="crow" ${!it.barcode ? 'style="flex-wrap:wrap;background:#fff8f0"' : ''}><span>${it.ord ? `<b>${esc(it.ord)}</b> · ` : ''}${esc(it.code)}${!it.barcode ? ' <i class="nb">바코드 없음</i>' : ''}</span>${S.fromPack || isEd() ? `<b style="white-space:nowrap">${N.cartons.filter(c => c.parts.some(p => p.idx === i)).length}카톤</b>` : `<input type="number" inputmode="numeric" data-f="cartons" data-i="${i}" value="${it.cartons || ''}" placeholder="카톤">`}${!it.barcode ? `<input type="text" inputmode="numeric" data-f="bc" data-i="${i}" value="" placeholder="바코드 숫자 (모르면 비워 둠)" style="width:100%;font-size:17px;height:46px;flex-basis:100%">` : ''}</div>`).join('')}</div>` : ''}
         ${S.mode === 'drop' ? '' : `<details class="more" data-adv="opt" ${S.advOpen === 'opt' ? 'open' : ''} style="margin-top:10px"><summary>인쇄 옵션 (보통 그대로 두세요)</summary>
           <div class="row2"><div><label class="sm">첫 카톤 번호</label><input type="number" inputmode="numeric" data-f="start0" value="${S.start0}"></div>
           <div><label class="sm">품목이 바뀔 때 번호</label><div class="seg"><button data-a="hundred" data-v="1" class="${S.hundred ? 'on' : ''}">100 단위로<small>1001, 1101…</small></button><button data-a="hundred" data-v="0" class="${S.hundred ? '' : 'on'}">이어서<small>1001, 1002…</small></button></div></div></div>
@@ -1209,7 +1209,7 @@ const curStep = () => (!S.items.length || (S.atHome && S.homeRef === S.items)) ?
 const SESS = 'cm2_session';
 function sessData() {
   return {v:1, t:Date.now(), step:curStep(), brand:S.brand, mode:S.mode, items:S.items.map(i => Object.assign({}, i)), mix:S.mix, sel:[...S.sel], po:S.po, coll:S.coll, start0:S.start0, hundred:S.hundred,
-    blankNo:S.blankNo, noBc:S.noBc, pdrop:!!S.pdrop, cons:S.cons || '', setupOpen:S.setupOpen, atHome:!!(S.atHome && S.homeRef === S.items), srcLabel:S.srcLabel, dbColl:S.dbColl, fromPack:!!S.fromPack, style:S.style};
+    blankNo:S.blankNo, noBc:S.noBc, pdrop:!!S.pdrop, cons:S.cons || '', setupOpen:S.setupOpen, atHome:!!(S.atHome && S.homeRef === S.items), srcLabel:S.srcLabel, dbColl:S.dbColl, fromPack:!!S.fromPack, style:S.style, edited:isEd(), keyFix:isEd() ? S.keyFix : ''};
 }
 function saveSession() {
   if (S.resume || S.test) return;                                   // 이어할지 정하기 전·시험 모드에서는 저장 안 함
@@ -1224,6 +1224,7 @@ function restoreSession(r) {
   S.blankNo = !!r.blankNo; S.noBc = !!r.noBc; S.pdrop = !!r.pdrop; S.cons = r.cons || ''; S.setupOpen = r.setupOpen !== false; S.srcLabel = r.srcLabel || ''; S.dbColl = r.dbColl || ''; S.fromPack = !!r.fromPack; S.style = r.style || 'A';
   S.atHome = !!r.atHome; S.homeRef = S.items; S.pdfUrl = ''; S.sheet = null; S.blank = null; S.range = false; S.anchor = 0; S.msg = '';
   try { localStorage.setItem('cm2_brand', S.brand); localStorage.setItem('cm2_mode', S.mode); } catch (_) {}
+  S.edited = !!r.edited; S.keyFix = r.keyFix || ''; S.keyFixFor = r.edited ? S.items : null;
   S.resume = null; if (S.db) applyBarcodes();
 }
 function resumeHtml(r) {
@@ -1396,6 +1397,7 @@ document.addEventListener('click', async e => {
   if (a === 'shsave') {
     const sh = S.sheet, own = N.owner.get(sh.no), list = Object.entries(sh.sel).map(([i, ea]) => ({idx:+i, ea:ea || ''}));
     if (!list.length && own === undefined) return;
+    if (!(sh.no > 0)) { S.toast = {text:'카톤 번호를 넣으세요', undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 3000); return render(); }
     if (list.length) S.mix[sh.no] = list; else delete S.mix[sh.no];
     S.sel = new Set([sh.no]); S.sheet = null;
     S.toast = {text:`#${sh.no} 에 ${list.length + (own !== undefined ? 1 : 0)}종 — 같은 번호로 출력됩니다`, undo:null};
@@ -1469,10 +1471,11 @@ document.addEventListener('input', e => {
   if (f === 'shea') { S.sheet.sel[t.dataset.i] = t.value.replace(/\D/g, ''); return; }
   if (f === 'sheetUrl') { S.sheetUrl = t.value; return; }
   if (f === 'bc') { S.items[+t.dataset.i].barcode = t.value.replace(/[^\d]/g, ''); S.pdfUrl = ''; return; }
-  if (f === 'cartons') { S.items[+t.dataset.i].cartons = Math.max(0, Math.round(+t.value) || 0); S.sel = new Set(); S.mix = {}; return; }
-  if (f === 'start0') S.start0 = +t.value || BRANDS[S.brand].start0;
+  // 번호를 새로 매겨야 하는 것(카톤 수·첫 번호)만 믹스를 비운다. PO·컬렉션 같은 글자 수정은 번호에 손대지 않는다
+  const keepNos = S.fromPack || isEd();          // 패킹앱에서 온 번호·직접 고친 번호는 S.mix 에만 있다
+  if (f === 'cartons') { S.items[+t.dataset.i].cartons = Math.max(0, Math.round(+t.value) || 0); S.sel = new Set(); if (!keepNos) S.mix = {}; return; }
+  if (f === 'start0') { S.start0 = +t.value || BRANDS[S.brand].start0; S.sel = new Set(); if (!keepNos) S.mix = {}; }
   else S[f] = t.value;
-  S.sel = new Set(); S.mix = {};
 });
 document.addEventListener('change', async e => {
   if (e.target.id === 'dbcoll') { S.dbColl = e.target.value; render(); return; }

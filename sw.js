@@ -1,4 +1,4 @@
-const C='precut2-32942f2e';
+const C='precut2-b7a7e3c1';
 const F=['./','index.html','cartonmark.html','manifest.webmanifest','icon192-h.png','icon512-h.png','mask512-h.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('precut2-')&&x!==C&&x!=='precut2-inbox').map(x=>caches.delete(x)))).then(()=>self.clients.claim())));

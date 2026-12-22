@@ -2259,10 +2259,20 @@ function jobState(j) {
     let plan = 0, got = 0;
     const {list} = entries();
     j.items.forEach((it, i) => { if (it.gone) return; const p = j.mode === 'pack' ? it.units * it.bpu : planEA(it); plan += p; got += Math.min(p, sumEA(list[i] || [])); });
-    if (j.sent?.complete) return {cls:'sent', pct:100, text:'✔ 본사에 보냄'};
+    if (j.sent?.complete && !changed()) return {cls:'sent', pct:100, text:'✔ 본사에 보냄'};
+    if (j.sent?.complete) return {cls:'full', pct:100, text:'보낸 뒤 고침 · 다시 보내야 함'};
     if (!got) return null;
     return got >= plan ? {cls:'full', pct:100, text:'입력 끝 · 아직 안 보냄'} : {cls:'doing', pct:Math.max(1, Math.floor(got / plan * 100)), text:`작업 중 ${Math.max(1, Math.floor(got / plan * 100))}%`};
   });
+}
+// 같은 선적의 기록인가 (구좌번호가 같아도 다른 주의 다른 선적은 진행 표시를 섞지 않는다)
+const sameShipment = (j, g) => j.week === week || !g.dates?.length || (j.ship?.dates || []).some(d => g.dates.includes(d));
+// 한 구좌 카드의 진행: 자기 작업, 또는 이 구좌가 들어 있는 합본을 보냈으면 보냄
+function cardState(mine, g, order) {
+  const own = jobState(mine.filter(j => j.key === jobKey(g, order) && sameShipment(j, g)).at(-1));
+  if (own?.cls === 'sent' || g.drop) return own;
+  const combo = jobState(mine.filter(j => j.orders && !j.drop && j.orders.includes(order) && sameShipment(j, g)).at(-1));
+  return combo?.cls === 'sent' ? {...combo, text:'✔ 합본으로 본사에 보냄'} : own;
 }
 const stateBar = st => st ? `<i class="prog ${st.cls}"><i style="width:${st.pct}%"></i></i><em class="st ${st.cls}">${st.text}</em>` : '';
 function home() {
@@ -2285,21 +2295,21 @@ function home() {
     h += `<button class="ghost" data-a="past" style="width:100%;margin-bottom:8px">🕘 지난 선적 보기 (최근 6개월)</button>`;
     h += `<label class="sm">출고 주차</label><select class="big" id="week">${book.sheets.map(s=>`<option ${s===week?'selected':''}>${esc(s)}</option>`).join('')}</select><div class="list" style="margin-top:12px">`;
     let n = 0;
-    const combos = COMBO.includes(buyer), tally = {sent:0, full:0, doing:0}, stateOf = key => { const st = jobState(mine.filter(j => j.key === key).at(-1)); if (st) tally[st.cls]++; return stateBar(st); };
+    const combos = COMBO.includes(buyer), tally = {sent:0, full:0, doing:0}, stateOf = (g, o) => { const st = cardState(mine, g, o); if (st) tally[st.cls]++; return stateBar(st); };
     groups.forEach((g,gi) => {
       if (tabOf(g) !== buyer) return;
       // 합본 카드는 자기 출고일 자리에 (드롭십과 날짜순으로 섞인다)
       if (combos && !picking && !g.drop && ordersOf(g).length > 1) {
         const orders = ordersOf(g);
         h += `<button class="combo" data-a="combo" data-g="${gi}"><span class="badge">컨테이너 합본</span>
-          <b>${orders.length}구좌 함께 작업</b>${shipLine(g)}<span>${esc(orders.join(' · '))} · ${esc(g.dest)}${mine.some(j=>j.key===jobKey(g,orders))?' · 작업 기록 있음':''}${orders.filter(o => srcFor(buyer, o)).length ? ` · 미리 적은 구좌 ${orders.filter(o => srcFor(buyer, o)).length}/${orders.length}` : ''}</span></button>`;
+          <b>${orders.length}구좌 함께 작업</b>${shipLine(g)}<span>${esc(orders.join(' · '))} · ${esc(g.dest)}${mine.some(j=>j.key===jobKey(g,orders))?' · 작업 기록 있음':''}${orders.filter(o => srcFor(buyer, o)).length ? ` · 미리 적은 구좌 ${orders.filter(o => srcFor(buyer, o)).length}/${orders.length}` : ''}${stateBar(jobState(mine.filter(j => j.key === jobKey(g,orders) && sameShipment(j, g)).at(-1)))}</span></button>`;
       }
       const orders = [...new Set(g.rows.map(r=>r.order))];
       (g.drop ? [orders.join(', ')] : orders).forEach(o => {
         n++;
         const key = `${gi}|${o}`;
         h += `<button data-a="${picking && !g.drop ? 'pick' : 'open'}" data-g="${gi}" data-o="${esc(o)}" data-k="${esc(key)}" class="${picking?.includes(key) ? 'picked' : ''} ${Weekly.ship(g).past ? 'past' : ''}" ${picking && g.drop ? 'disabled style="opacity:.4"' : ''}><span class="badge ${g.drop?'drop':''}">${g.drop?'드롭십':/에어|AIR|FEDEX/i.test(g.label)?'에어':'본선적'}</span>
-          <b>${esc(g.drop ? who(g.label) || g.dest : o)}</b>${shipLine(g)}<span>${esc([g.drop ? o : info(buyer, g.rows.find(r=>r.order===o).kind).code || who(g.label), g.dest].filter(Boolean).join(' · '))}${stateOf(jobKey(g,o)) || (mine.some(j=>j.key===jobKey(g,o))?' · 작업 기록 있음':'')}</span></button>`;
+          <b>${esc(g.drop ? who(g.label) || g.dest : o)}</b>${shipLine(g)}<span>${esc([g.drop ? o : info(buyer, g.rows.find(r=>r.order===o).kind).code || who(g.label), g.dest].filter(Boolean).join(' · '))}${stateOf(g,o) || (mine.some(j=>j.key===jobKey(g,o))?' · 작업 기록 있음':'')}</span></button>`;
       });
     });
     // 이 주 요약: 몇 건 중 몇 건을 끝냈는지
@@ -2584,7 +2594,7 @@ function autoPlan() {
     if (!cap || plan <= 0 || (job.buyer !== 'andover' && job.buyer !== 'riley')) return;
     if (it.order + '|' + design(it) !== lastOrder) { open = null; lastOrder = it.order + '|' + design(it); }
     const nFull = Math.floor(plan / cap), tail = plan - nFull * cap, fresh = [];
-    if (nFull) { const s0 = nextNo(i); rowsOf(it).push({s:s0, e:nFull > 1 ? s0 + nFull - 1 : '', ea:cap, mix:false, t:Date.now()}); fresh.push(s0); }
+    if (nFull) { const s0 = Numbering.freeBlock(nextNo(i), nFull, takenNos); rowsOf(it).push({s:s0, e:nFull > 1 ? s0 + nFull - 1 : '', ea:cap, mix:false, t:Date.now()}); fresh.push(s0); }
     if (tail) {
       const f = frac(it, tail);
       // 꼬리 합포: 이어서 작업은 앞 박스에 자리가 있으면, 100단위 작업은 바로 앞 크기의 꼬리 박스에만 (SR: 5" 꼬리 + 10" 꼬리)
@@ -3437,8 +3447,8 @@ async function fetchList(asked) {                        // asked: 사람이 [�
 }
 addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - listState.at > 600000) fetchList(); });
 async function takeFile(buf, name) {
-  try { await Weekly.open(buf); } catch (e) { throw new Error(`${name}: 열 수 없습니다 (${e.message})`); }
-  const b = await Weekly.open(buf);
+  let b;
+  try { b = await Weekly.open(buf); } catch (e) { throw new Error(`${name}: 열 수 없습니다 (${e.message})`); }
   if (!b.sheets.some(s => /\d+\.\d+\.\d+/.test(s))) throw new Error(`${name}: 주간 프리컷 리스트 파일이 아닙니다`);
   await useBook(b, name); await store('put', {buf, name, at:Date.now()});
   return '주간 프리컷 리스트';
