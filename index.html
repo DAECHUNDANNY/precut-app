@@ -25,6 +25,9 @@ button{cursor:pointer}
 .shipbar{padding:2px 14px;background:#fff;border-bottom:1px solid #e3e7ef}
 .list button.past{opacity:.55}
 .list b{display:block;font-size:18px}.list span{color:#667;font-size:14px}
+.list .prog{display:block;height:7px;margin:7px 0 3px;border-radius:4px;background:#e6e9f0;overflow:hidden}.list .prog i{display:block;height:100%;background:#e8590c}.list .prog.full i{background:#2b6cb0}.list .prog.sent i{background:#1f8a4c}
+.list .st{display:block;font-style:normal;font-weight:800;font-size:13.5px;color:#b44000}.list .st.full{color:#1d4e89}.list .st.sent{color:#1f8a4c}
+.wksum{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 0;font-size:13.5px}.wksum b{font-size:15px;margin-right:2px}.wksum span{padding:3px 9px;border-radius:999px;background:#eef1f7;font-weight:700}.wksum .sent{background:#e9f8ef;color:#1f8a4c}.wksum .full{background:#eaf2ff;color:#1d4e89}.wksum .doing{background:#fff0e6;color:#b44000}
 .badge{display:inline-block;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;background:#dbe7ff;color:#1743a3;margin-right:6px}
 .badge.drop{background:#ffe8c2;color:#8a4b00}
 select.big,input.big{width:100%;height:52px;border:2px solid #cdd3df;border-radius:12px;padding:0 12px;background:#fff;font-size:18px}
@@ -216,6 +219,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
 .rcard em{font-style:normal;font-size:12px;font-weight:800;color:#fff;background:#c8102e;border-radius:6px;padding:1px 6px;margin-left:6px}
 .rcard .tot{display:flex;justify-content:space-between;align-items:baseline;padding-top:8px}.rcard .tot b{font-size:26px}
 .rcard .diff{font-size:14px;color:#8a5300;text-align:right}
+.why2{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 2px}.why2 span{flex:1 1 100%;font-size:13px;color:#8a5300;font-weight:700}.why2 button{min-height:40px;padding:0 12px;border:2px solid #e2b96b;border-radius:10px;background:#fff;font-weight:800;font-size:14px;color:#14213d}.why2 button.on{background:#e8590c;border-color:#e8590c;color:#fff}
 .rcard .act{display:flex;gap:8px;margin-top:10px}.rcard .act button{height:52px;border-radius:12px;border:2px solid #14213d;background:#fff;font-weight:800;padding:0 16px}
 .rcard .act .chk{flex:1;background:#14213d;color:#fff;font-size:17px}.rcard.done .act .chk{background:#12a150;border-color:#12a150}
 .rcard.bx{display:flex;gap:12px;padding:12px;align-items:center}.rcard.bx.mix{border-color:#c8102e}
@@ -2248,6 +2252,19 @@ function combine(keys) {
 function startJob(g, order) {
   picking = null; homeY = scrollY; job = fillInfo(openJob(g, order)); tab = box = 0; setupOpen = false; shown = ''; save(); pushView('job'); scrollTo(0,0); render();
 }
+// 작업이 어디까지 됐는지: 보냄 / 입력 끝 / 작업 중 n% (홈 목록에서 한눈에)
+function jobState(j) {
+  if (!j) return null;
+  return withJob(j, () => {
+    let plan = 0, got = 0;
+    const {list} = entries();
+    j.items.forEach((it, i) => { if (it.gone) return; const p = j.mode === 'pack' ? it.units * it.bpu : planEA(it); plan += p; got += Math.min(p, sumEA(list[i] || [])); });
+    if (j.sent?.complete) return {cls:'sent', pct:100, text:'✔ 본사에 보냄'};
+    if (!got) return null;
+    return got >= plan ? {cls:'full', pct:100, text:'입력 끝 · 아직 안 보냄'} : {cls:'doing', pct:Math.max(1, Math.floor(got / plan * 100)), text:`작업 중 ${Math.max(1, Math.floor(got / plan * 100))}%`};
+  });
+}
+const stateBar = st => st ? `<i class="prog ${st.cls}"><i style="width:${st.pct}%"></i></i><em class="st ${st.cls}">${st.text}</em>` : '';
 function home() {
   const back = !!job;
   job = null; document.body.classList.remove('preview');
@@ -2268,7 +2285,7 @@ function home() {
     h += `<button class="ghost" data-a="past" style="width:100%;margin-bottom:8px">🕘 지난 선적 보기 (최근 6개월)</button>`;
     h += `<label class="sm">출고 주차</label><select class="big" id="week">${book.sheets.map(s=>`<option ${s===week?'selected':''}>${esc(s)}</option>`).join('')}</select><div class="list" style="margin-top:12px">`;
     let n = 0;
-    const combos = COMBO.includes(buyer);
+    const combos = COMBO.includes(buyer), tally = {sent:0, full:0, doing:0}, stateOf = key => { const st = jobState(mine.filter(j => j.key === key).at(-1)); if (st) tally[st.cls]++; return stateBar(st); };
     groups.forEach((g,gi) => {
       if (tabOf(g) !== buyer) return;
       // 합본 카드는 자기 출고일 자리에 (드롭십과 날짜순으로 섞인다)
@@ -2282,9 +2299,11 @@ function home() {
         n++;
         const key = `${gi}|${o}`;
         h += `<button data-a="${picking && !g.drop ? 'pick' : 'open'}" data-g="${gi}" data-o="${esc(o)}" data-k="${esc(key)}" class="${picking?.includes(key) ? 'picked' : ''} ${Weekly.ship(g).past ? 'past' : ''}" ${picking && g.drop ? 'disabled style="opacity:.4"' : ''}><span class="badge ${g.drop?'drop':''}">${g.drop?'드롭십':/에어|AIR|FEDEX/i.test(g.label)?'에어':'본선적'}</span>
-          <b>${esc(g.drop ? who(g.label) || g.dest : o)}</b>${shipLine(g)}<span>${esc([g.drop ? o : info(buyer, g.rows.find(r=>r.order===o).kind).code || who(g.label), g.dest].filter(Boolean).join(' · '))}${mine.some(j=>j.key===jobKey(g,o))?' · 작업 기록 있음':''}</span></button>`;
+          <b>${esc(g.drop ? who(g.label) || g.dest : o)}</b>${shipLine(g)}<span>${esc([g.drop ? o : info(buyer, g.rows.find(r=>r.order===o).kind).code || who(g.label), g.dest].filter(Boolean).join(' · '))}${stateOf(jobKey(g,o)) || (mine.some(j=>j.key===jobKey(g,o))?' · 작업 기록 있음':'')}</span></button>`;
       });
     });
+    // 이 주 요약: 몇 건 중 몇 건을 끝냈는지
+    if (n) h = h.replace('<div class="list" style="margin-top:12px">', `<div class="wksum"><b>이 주 ${n}건</b><span class="sent">보냄 ${tally.sent}</span><span class="full">입력 끝 ${tally.full}</span><span class="doing">작업 중 ${tally.doing}</span><span>남음 ${n - tally.sent - tally.full - tally.doing}</span></div><div class="list" style="margin-top:12px">`);
     h += n ? '</div>' : `</div><div class="card">이 주차에는 ${BUYERS[buyer]} 건이 없습니다. 다른 주차를 고르세요.</div>`;
     if (combos && n > 1) h += picking
       ? `<div class="pickbar"><button class="ghost" data-a="pickoff">취소</button><button class="primary" data-a="pickgo" ${picking.length > 1 ? '' : 'disabled'}>${picking.length}건 묶어서 시작</button></div>`
@@ -2827,7 +2846,7 @@ function packingJob() {
   return {buyer:job.buyer, drop:job.drop, orders, info, lines};
 }
 function resultCsv() {          // 본사 변환용. PACKING LIST 를 만드는 값 그대로 한 줄씩
-  const head = ['바이어','오더번호','PO NO','품목','구분','첫 카턴','끝 카턴','박스당 EA','박스 수','합계 EA','MIX','작업일','컬렉션','도착지'];
+  const head = ['바이어','오더번호','PO NO','품목','구분','첫 카턴','끝 카턴','박스당 EA','박스 수','합계 EA','MIX','작업일','컬렉션','도착지','사유'];
   const rows = [head], dest = job.drop ? (who(job.label) || job.dest) : job.dest;
   if (hasPacking()) {
     const p = packingJob(), join = (line, k) => [...new Set(line.order.split(', ').map(o => p.info[o]?.[k]).filter(Boolean))].join(', ');
@@ -2838,6 +2857,9 @@ function resultCsv() {          // 본사 변환용. PACKING LIST 를 만드는 
     job.items.forEach((it, i) => list[i].forEach(x => { const n = x.e - x.s + 1, inf = infoOf(it.order);
       rows.push([BUYERS[job.buyer], job.order || it.order, inf.po, it.kind, n > 1 ? '연속' : '낱박스', x.s, x.e, x.ea, n, n * x.ea, x.mix ? 'MIX' : '', job.date, inf.name, dest]); }));
   }
+  // 사유는 '메모' 줄로 (본사 변환기는 메모 줄을 건너뛴다). 계획과 같아진 품목의 옛 사유는 싣지 않는다
+  if (rows.length > 1) job.items.forEach(it => { const why = (job.why || {})[whyKey(it)], p = job.mode === 'pack' ? it.units * it.bpu : planEA(it);
+    if (why && !it.gone && p !== sumEA(entries().list[job.items.indexOf(it)] || [])) rows.push([BUYERS[job.buyer], job.order || it.order, '', it.kind, '메모', '', '', '', '', '', '', job.date, '', dest, why]); });
   if (rows.length > 1 && accOf()) rows.push([BUYERS[job.buyer], job.order || (job.orders || []).join(', '), '', '', '부자재', '', '', '', accOf(), '', '', job.date, '', dest]);
   return rows.length > 1 ? '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n') : '';
 }
@@ -3571,6 +3593,10 @@ let view = 'check';                              // check=품목별, box=박스 
 const sig = b => b.lines.map(x => `${x.s}-${x.e}:${x.ea}`).join(',');
 const isChecked = b => job.checked?.[b.key] === sig(b);
 const ctRange = x => x.e > x.s ? `#${x.s} ~ ${x.e}` : `#${x.s}`;
+// 계획과 다른 품목에 사유를 남긴다. 본사 [계획과 대조] 화면에 같이 보인다
+const WHY = ['원단 부족', '불량', '다음 선적', '기타'];
+const whyKey = it => `${it.order}|${it.kind}`;
+const whyChips = i => { const now = (job.why || {})[whyKey(job.items[i])]; return `<div class="why2"><span>${now ? '사유' : '왜 다른가요? (본사에 함께 갑니다)'}</span>${WHY.map(w => `<button data-why="${i}" data-w="${w}" class="${now === w ? 'on' : ''}">${w}</button>`).join('')}</div>`; };
 function reviewHtml() {
   const data = sheetData(), {per, total} = Sheet.count(data.blocks);
   const done = data.blocks.filter(isChecked).length, all = data.blocks.length;
@@ -3599,11 +3625,11 @@ function reviewHtml() {
     h += `<div class="rcard ${on ? 'done' : ''}"><div class="top"><b>${esc(b.name)}</b><span><b>${per[i]}</b> 박스</span></div>
       ${b.lines.map(x => { const n = x.e - x.s + 1; return `<div class="ln"><span class="no">${ctRange(x)}</span><span class="q">${n > 1 ? `${x.ea.toLocaleString()} EA × ${n}` : `${x.ea.toLocaleString()} EA`}${x.j || x.mix ? '<em>MIX</em>' : ''}</span></div>`; }).join('')}
       <div class="tot"><span>Total</span><b>${sum.toLocaleString()} EA</b></div>
-      ${b.plan && diff ? `<div class="diff">계획 ${b.plan.toLocaleString()} EA · ${diff > 0 ? '+' : ''}${diff.toLocaleString()}</div>` : ''}
+      ${b.plan && diff ? `<div class="diff">계획 ${b.plan.toLocaleString()} EA · ${diff > 0 ? '+' : ''}${diff.toLocaleString()}</div>${whyChips(b.index)}` : ''}
       <div class="act"><button data-fix="${b.index}">고치기</button><button class="chk" data-chk="${i}">${on ? '✓ 확인함' : '박스와 맞으면 확인'}</button></div></div>`;
   });
   const empty = job.items.filter((it, i) => !it.gone && !data.blocks.some(b => b.index === i));
-  if (empty.length) h += `<div class="warn"><b>입력하지 않은 품목 ${empty.length}개</b><br>${empty.map(it => esc((job.orders ? it.order + ' ' : '') + it.name)).join(', ')}</div>`;
+  if (empty.length) h += `<div class="warn"><b>입력하지 않은 품목 ${empty.length}개</b>${empty.map(it => `<p><b>${esc((job.orders ? it.order + ' ' : '') + it.name)}</b></p>${whyChips(job.items.indexOf(it))}`).join('')}</div>`;
   return h;
 }
 async function showReview(keep) {
@@ -3619,8 +3645,9 @@ async function showReview(keep) {
 }
 document.addEventListener('click', e => {
   if (!job || !document.body.classList.contains('preview')) return;
-  const v = e.target.closest('[data-v]'), c = e.target.closest('[data-chk]'), f = e.target.closest('[data-fix]');
+  const v = e.target.closest('[data-v]'), c = e.target.closest('[data-chk]'), f = e.target.closest('[data-fix]'), y = e.target.closest('[data-why]');
   if (v) { view = v.dataset.v; return showReview(); }
+  if (y) { const it = job.items[+y.dataset.why]; job.why ||= {}; if (job.why[whyKey(it)] === y.dataset.w) delete job.why[whyKey(it)]; else job.why[whyKey(it)] = y.dataset.w; save(); return showReview(true); }
   if (c) {
     const b = sheetData().blocks[+c.dataset.chk];
     job.checked ||= {};
