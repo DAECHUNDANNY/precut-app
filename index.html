@@ -293,6 +293,11 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
   .bx .no small{font-size:15px}
 }
 @media screen and (min-width:700px){ .keypad .num small{font-size:15px}.line .q{font-size:20px}.keypad .quick button{font-size:17px} }
+/* 가독성·누르기 (점검 2026-12-23): 흰 글자 버튼·작은 표시의 대비 4.5:1 이상, 누르는 칸 44px */
+.status button.go,#pbar button.go{background:#c2410c;border-color:#c2410c}
+.wksum .sent{color:#14663a}.frow.ok i{background:#0b7a3b}
+summary{min-height:44px;line-height:44px}
+.numbar .oqbtn{min-height:44px}
 </style></head><body>
 <div id="app"></div>
 <div id="sheets"></div>
@@ -2293,7 +2298,7 @@ function home() {
   if (!book) h += '';
   else {
     h += `<button class="ghost" data-a="past" style="width:100%;margin-bottom:8px">🕘 지난 선적 보기 (최근 6개월)</button>`;
-    h += `<label class="sm">출고 주차</label><select class="big" id="week">${book.sheets.map(s=>`<option ${s===week?'selected':''}>${esc(s)}</option>`).join('')}</select><div class="list" style="margin-top:12px">`;
+    h += `<label class="sm">출고 주차</label><select class="big" id="week" aria-label="출고 주차">${book.sheets.map(s=>`<option ${s===week?'selected':''}>${esc(s)}</option>`).join('')}</select><div class="list" style="margin-top:12px">`;
     let n = 0;
     const combos = COMBO.includes(buyer), tally = {sent:0, full:0, doing:0}, stateOf = (g, o) => { const st = cardState(mine, g, o); if (st) tally[st.cls]++; return stateBar(st); };
     groups.forEach((g,gi) => {

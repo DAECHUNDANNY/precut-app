@@ -40,7 +40,7 @@ details.card.more{padding:6px 14px}
 .mixrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #eef0f4;font-size:14px}.mixrow b{min-width:58px}.mixrow span{flex:1}.mixrow button{border:0;background:#fde2e2;color:#b00020;border-radius:8px;height:36px;padding:0 10px;font-weight:800}
 .prev{background:#9aa3b5;border-radius:12px;padding:14px;text-align:center;overflow:auto}
 .prev svg{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35);max-width:100%;height:auto}
-.prev .cap{color:#fff;font-size:12px;margin-top:8px}
+.prev .cap{color:#0b1220;font-size:13px;margin-top:8px}
 .sum{font-size:15px;line-height:1.7}.sum b{font-size:20px}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.actions .p{flex:1;min-width:150px}
 
@@ -80,6 +80,9 @@ details.card.more{padding:6px 14px}
 .toast.top{bottom:auto!important;top:12px}.toast{position:fixed;left:12px;right:12px;bottom:92px;z-index:30;background:#14213d;color:#fff;border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;font-size:16px}.toast button{border:0;background:#fff;color:#14213d;border-radius:8px;height:34px;padding:0 12px;font-weight:800}
 #printArea{display:none}
 @media print{body>*:not(#printArea){display:none!important}#printArea{display:block}#printArea svg{display:block;page-break-after:always;break-after:page}}
+/* 가독성·누르기 (점검 2026-12-23) */
+header a{min-height:44px;display:flex;align-items:center}
+.more summary,.prevbox summary{min-height:44px;line-height:32px}
 </style>
 </head>
 <body>
@@ -1008,7 +1011,7 @@ function render() {
       h += `<details class="card more" data-adv="more" ${S.advOpen === 'more' ? 'open' : ''}><summary>다른 방법 · 설정</summary>
         ${S.mode === 'main' ? `<label class="file" style="margin-top:10px">엑셀(.xlsx) 또는 CSV 파일로 시작<input id="file" type="file" accept=".xlsx,.csv,.txt" hidden></label>` : ''}
         <div class="actions" style="margin-top:0"><button class="g" data-a="tpl">양식 받기(CSV)</button><button class="g" data-a="demo">샘플로 시험</button></div>
-        ${S.mode === 'main' ? `<label class="sm">본사 바코드 시트 주소 (바뀐 경우에만)</label><div class="row2"><div style="flex:3"><input type="text" data-f="sheetUrl" value="${esc(S.sheetUrl)}"></div><div><button class="g" style="width:100%" data-a="sheetload">저장 후 불러오기</button></div></div>` : ''}
+        ${S.mode === 'main' ? `<label class="sm">본사 바코드 시트 주소 (바뀐 경우에만)</label><div class="row2"><div style="flex:3"><input type="text" data-f="sheetUrl" aria-label="본사 바코드 시트 주소" value="${esc(S.sheetUrl)}"></div><div><button class="g" style="width:100%" data-a="sheetload">저장 후 불러오기</button></div></div>` : ''}
         <details class="more" style="margin-top:10px"><summary>안드로이드 Zebra 출력 준비 (처음 한 번)</summary><small style="display:block;line-height:1.7;color:#445">1. 구글 플레이에서 <b>Zebra Print</b> 앱을 설치합니다 (안드로이드 10 이상).<br>2. 앱 첫 화면에서 <b>프린터 추가</b> → 블루투스(클래식)·USB·네트워크 중 하나로 연결합니다.<br>3. 프린터 옆 설정에서 용지 크기를 라벨 크기로 넣습니다 — 라일리·앤도버 모두 <b>100×150mm</b> (라일리는 가로 라벨을 돌려서 인쇄). 미디어 유형 <b>간격/노치</b>, 미디어 처리 <b>페이지에 맞추기</b>.<br>4. 이 페이지에서 <b>PDF 저장</b> → <b>공유 → Zebra Print</b> (또는 <b>인쇄하기</b> → Zebra Print).<br>※ 앱의 매수는 1로 두세요. 라일리 4장·앤도버 2장은 이미 들어 있습니다.</small></details><small style="color:#667;display:block;margin-top:8px">${S.mode === 'drop' ? '열: BUYER(2GZ·JN·NUTEX·ADV·MAKOWER…) · PO · PATTERN(DSN) · COLOR · PCS · YDS(총 야드) · CARTONS(카톤 수) · COLLECTION(앤도버)' : '열: ITEM · BARCODE · CARTONS(카톤 수) · QTY(카톤당 수량, 선택) · PO · COLLECTION · START(시작번호, 선택)'}</small></details>`;
     } else {
       h += `<div class="card summ"><div>${S.srcLabel && S.mode === 'main' ? `<small style="color:#667">선택한 컬렉션</small><br><b>${esc(S.srcLabel)}</b> · 품목 ${S.items.length}개` : `불러온 <b>${S.items.length}</b>${S.mode === 'drop' ? '건' : '품목'}`}</div><button class="g" style="white-space:nowrap" data-a="resetitems">다시 고르기</button></div>`;
@@ -1033,7 +1036,7 @@ function render() {
     if (cut.length) h += `<div class="warn">글자가 너무 길어 일부가 ...로 줄여 찍힙니다: ${cut.map(x => esc(x.code)).join(', ')}</div>`;
     // 2. 번호표
     h += `<div class="card"><div class="tools"><button data-a="all" class="${allSel ? 'on' : ''}">${allSel ? '전체 해제' : '전부 선택'}</button><button data-a="todo">안 뽑은 것만</button><button data-a="redo" class="redobtn">🔁 낱장만 다시 뽑기</button><button data-a="once" class="${S.pdfOnce ? 'on' : ''}">🖨 복사본 방식 (카톤당 1장, 속도 시험)</button>${S.mode === 'drop' ? '' : '<button data-a="editopen">✏ 번호 고치기</button>'}${S.mode === 'drop' ? '' : `<button data-a="blankopen">✍ 수기용 빈 라벨</button><button data-a="addct" class="mixbtn">＋ 한 박스에 여러 품목(믹스)</button>`}</div>
-      <div class="row2" style="margin:6px 0"><div style="flex:3"><input type="text" data-f="selq" value="${esc(S.selq || '')}" placeholder="번호로 선택 — 예: 5001-5020, 5150"></div><div><button class="g" style="width:100%;height:52px" data-a="selapply">선택</button></div></div>
+      <div class="row2" style="margin:6px 0"><div style="flex:3"><input type="text" data-f="selq" aria-label="번호로 선택" value="${esc(S.selq || '')}" placeholder="번호로 선택 — 예: 5001-5020, 5150"></div><div><button class="g" style="width:100%;height:52px" data-a="selapply">선택</button></div></div>
       ${isEd() ? '<div class="edbar">✏ 번호를 직접 고쳤습니다 — 패킹리스트와 달라졌는지 한 번 더 확인하세요.</div>' : ''}
       ${S.mode === 'drop' ? '' : (S.blankNo || S.noBc ? `<div class="hintbar">${S.blankNo ? '카톤 번호는 비워서 출력' : ''}${S.blankNo && S.noBc ? ' · ' : ''}${S.noBc ? '바코드는 빼고 출력' : ''} (바꾸려면 위의 [설정 변경] → 인쇄 옵션)</div>` : '')}
       ${S.range ? `<div class="hintbar">${S.anchor ? `#${S.anchor} 부터 — 끝 번호를 누르세요` : '시작 번호를 누르세요 → 끝 번호를 누르면 사이가 모두 선택됩니다'}</div>` : (S.mode === 'drop' ? '<div class="legend">드롭십: 카톤 번호는 라벨에 찍지 않습니다 (아래 번호는 구분용)</div>' : '<div class="legend"><span class="sw"></span>선택됨 <span class="sw d"></span>이미 출력(✓) <span class="sw m"></span>믹스(한 박스 여러 품목)</div>')}`;
