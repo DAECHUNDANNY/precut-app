@@ -22,7 +22,6 @@ button{cursor:pointer}
 .ship i{font-style:normal;font-size:12px;font-weight:800;border-radius:6px;padding:1px 7px;background:#eef0f4;color:#445}
 .ship.soon strong{color:#c2410c}.ship.soon i{background:#e8590c;color:#fff}
 .ship small{font-size:11px;font-weight:700;border:1.5px solid #cdd3df;border-radius:6px;padding:0 6px;color:#556}
-.shipbar{padding:2px 14px;background:#fff;border-bottom:1px solid #e3e7ef}
 .list button.past{opacity:.55}
 .list b{display:block;font-size:18px}.list span{color:#667;font-size:14px}
 .list .prog{display:block;height:7px;margin:7px 0 3px;border-radius:4px;background:#e6e9f0;overflow:hidden}.list .prog i{display:block;height:100%;background:#e8590c}.list .prog.full i{background:#2b6cb0}.list .prog.sent i{background:#1f8a4c}
@@ -298,6 +297,42 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
 .wksum .sent{color:#14663a}.frow.ok i{background:#0b7a3b}
 summary{min-height:44px;line-height:44px}
 .numbar .oqbtn{min-height:44px}
+/* 배치 점검 2026-12-23: 숫자판·품목 칩이 작업 카드를 덮거나 밀지 않게, 눌러도 화면이 그대로이게 */
+.numbar .ship{flex:1;min-width:0;margin:0;gap:4px;font-size:14px}.numbar .ship strong{font-size:17px}.numbar .ship~span{flex-basis:100%}
+.item .whs{flex:1 0 100%;min-height:36px;margin:0}          /* 박스 번호 칩은 버튼 아래 자리를 비워 둔다: ＋1 이 안 밀린다 */
+@media screen and (max-width:699px){
+  header{padding-top:8px;padding-bottom:8px}.numbar{padding:3px 12px}.line{gap:6px}.tag2{width:52px}.status{padding:4px 12px}.status button{height:44px}.tabs{padding-top:6px}.pad.qlist{padding-top:8px}.card.sum{padding:10px 14px}.got{margin:2px 0 4px}
+  .ords{padding-top:6px}.ords button{padding:3px 10px}.ords span,.ords small{display:inline-block;vertical-align:bottom;margin-right:6px;max-width:80px}
+}
+/* 높이 761~880 (갤럭시 설치형 앱 360x780): 숫자키 40px */
+@media screen and (max-width:699px) and (min-height:761px) and (max-height:880px){
+  .keypad{padding:5px 8px calc(5px + env(safe-area-inset-bottom))}
+  .keypad .together,.keypad .pick{min-height:40px;margin-bottom:4px;font-size:15px}.keypad .together small{display:inline;margin-left:6px;font-size:12px}.keypad .pick br{display:none}
+  .keypad .seg button{height:36px}.keypad .fields{margin-top:4px}.keypad .num{height:44px}.keypad .num b{font-size:21px}
+  .keypad .quick{margin-top:4px}.keypad .quick button{min-height:32px}.keypad .mixinfo{padding:3px}
+  .keypad .keys{gap:4px;margin-top:4px}.keypad .keys button{height:40px}.keypad .add{height:44px;margin-top:4px}
+}
+@media screen and (min-width:700px){
+  /* 품목이 많으면 칩 목록 안에서만 스크롤 (✓ 자리는 미리 비워 둬 줄바꿈이 안 바뀌게) */
+  .tabs{max-height:34vh;overflow-y:auto;padding-bottom:4px}
+  .tabs button::after{content:' ✓';color:#12a150;visibility:hidden}.tabs button.done::after{visibility:visible}
+  /* 숫자판은 아래에 붙인다: 위의 줄(같이 담기·시작 번호·계획대로)이 생겨도 숫자키가 안 움직인다 */
+  .keypad>:first-child{margin-top:auto}
+  .keypad .keys{flex:none;grid-auto-rows:auto;max-height:none}.keypad .keys button{height:min(96px,9vh)}
+}
+/* 가로로 돌린 휴대폰: 왼쪽에 입력칸, 오른쪽에 숫자키, 아래에 [추가] */
+@media screen and (min-width:700px) and (max-height:500px){
+  #app:has(.keypad)>:not(header):not(.keypad){margin-right:55vw}
+  .tabs{flex-wrap:nowrap;overflow-x:auto;max-height:none}
+  .keypad{width:55vw;padding:4px 6px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(7,min-content) 1fr min-content;column-gap:6px}
+  .keypad>*{grid-column:1;min-width:0}.keypad>:first-child{margin-top:0}
+  .keypad>.keys{grid-column:2;grid-row:1/9;margin:0;gap:4px;align-content:start}
+  .keypad>.add{grid-column:1/-1;grid-row:9;height:44px;margin-top:4px;font-size:17px}
+  .keypad .together,.keypad .pick{min-height:40px;margin-bottom:4px;font-size:15px}.keypad .together small{display:inline;margin-left:6px;font-size:12px}.keypad .pick br{display:none}
+  .keypad .seg button{height:36px;font-size:16px}.keypad .fields{margin-top:4px}.keypad .num{height:46px}.keypad .num b{font-size:22px}.keypad .num small{font-size:12px}
+  .keypad .quick{margin-top:4px}.keypad .quick button{min-height:32px;font-size:14px}.keypad .mixinfo{padding:3px;font-size:13px}
+  .keypad .keys button{height:calc((100vh - var(--head,68px) - 76px) / 4);font-size:24px}
+}
 </style></head><body>
 <div id="app"></div>
 <div id="sheets"></div>
@@ -1033,8 +1068,8 @@ summary{min-height:44px;line-height:44px}
         const hit = cats[k].rows.find(r => r.ct === ct);
         if (!hit) continue;
         cats[k].rows = cats[k].rows.filter(r => r.ct !== ct);
-        cats[k].carry = (cats[k].carry || 0) + hit.units; cats[k].carryCt = ct;
-        d.receivers.push(k);
+        cats[k].carry.push({ct, units:hit.units});          // 받는 박스마다 한 줄 (합치면 다른 번호에 적힌다)
+        d.receivers.push(k); d.gives.push({k, ct});
       }
     }
   }
@@ -1109,7 +1144,7 @@ summary{min-height:44px;line-height:44px}
         for (let c = x.s; c <= x.e; c++) rows.push({ct:c, units:Math.round(x.ea / per), mix:x.mix});
       });
       const label = riley ? grp.kind.replace(/\s*\([^)]*\)\s*$/, '').trim().toUpperCase() : per > 1 ? `${grp.kind.toUpperCase()}\n(${per} BUNDLES / 1 UNIT)` : grp.kind.toUpperCase();
-      return {label, rows, order:grp.order, kind:grp.kind, carry:0, receivers:[]};
+      return {label, rows, order:grp.order, kind:grp.kind, carry:[], receivers:[], gives:[]};
     });
     shareCartons(cats, warnings);
     const base = cats.map((_, i) => i);
@@ -1133,11 +1168,11 @@ summary{min-height:44px;line-height:44px}
     const cartons = new Set(), info = {};
     for (const k of keys) {
       const cat = cats[k], start = row;
-      const entries = cat.carry ? [{ct:null, units:cat.carry, mix:false}, ...cat.rows] : cat.rows;
-      let blank = null;
+      const entries = [...cat.carry.map(c => ({ct:null, units:c.units, mix:false, from:c.ct})), ...cat.rows];
+      const blanks = new Map();                        // 받은 박스 번호 -> 빈 줄
       entries.forEach((e, i) => {
         const sp = span(i === 0, i === entries.length - 1), placeholder = e.ct === null;
-        if (placeholder) blank = row;
+        if (placeholder) blanks.set(e.from, row);
         sh.cell(row, 2, e.ct, {border:placeholder ? sp : THIN});
         sh.cell(row, 3, i === 0 ? cat.label : null, {border:sp, wrap:i === 0 && cat.label.includes('\n')});
         sh.cell(row, 4, e.units);
@@ -1152,23 +1187,26 @@ summary{min-height:44px;line-height:44px}
       if (end < start) continue;
       if (end > start) sh.merge(start, 3, end, 3);
       sh.formula(end, 5, start === end ? `SUM(D${start})` : `SUM(D${start}:D${end})`, sum(entries.map(e => e.units)), unitFmt(st));
-      info[k] = {end, blank};
+      info[k] = {end, blanks};
     }
-    let repeats = 0;
     for (const k of keys) {
       const donor = info[k];
-      if (!donor || !cats[k].receivers.length) continue;
-      let last = donor.end, joined = true;
-      // 도너 바로 아래 빈 줄은 번호·MIX 를 세로 병합, 떨어진 받는 쪽(3품목이 한 박스)은 번호와 MIX 를 다시 적는다 (SR 실서류 방식)
-      for (const r of cats[k].receivers.filter(r => info[r]?.blank).sort((a, b) => info[a].blank - info[b].blank)) {
-        const p = info[r].blank;
-        if (joined && p === last + 1) { last = p; continue; }
-        joined = false;
-        sh.cell(p, 2, cats[r].carryCt, {border:THIN}); sh.cell(p, 6, 'MIX', {font:MIXFONT, fill:YELLOW}); repeats++;
+      if (!donor) continue;
+      for (const ct of new Set(cats[k].gives.map(x => x.ct))) {
+        let last = donor.end, joined = sh.get(donor.end, 2).v === ct;
+        // 도너 바로 아래 빈 줄은 번호·MIX 를 세로 병합, 떨어진 받는 쪽(3품목이 한 박스)은 번호와 MIX 를 다시 적는다 (SR 실서류 방식)
+        for (const p of cats[k].gives.filter(x => x.ct === ct).map(x => info[x.k]?.blanks.get(ct)).filter(Boolean).sort((a, b) => a - b)) {
+          if (joined && p === last + 1) { last = p; continue; }
+          joined = false;
+          sh.cell(p, 2, ct, {border:THIN}); sh.cell(p, 6, 'MIX', {font:MIXFONT, fill:YELLOW});
+        }
+        if (last > donor.end) { sh.merge(donor.end, 2, last, 2); sh.merge(donor.end, 6, last, 6); }
       }
-      if (last > donor.end) { sh.merge(donor.end, 2, last, 2); sh.merge(donor.end, 6, last, 6); }
     }
-    total(sh, st, row, first, cartons.size, units, repeats);
+    // COUNT 에서 뺄 수 = 적힌 번호 칸 - 실제 카톤 수 (다시 적은 번호가 뒤의 병합에 지워지기도 해서 마지막에 센다)
+    let shown = 0;
+    for (let r = first; r < row; r++) if (typeof sh.get(r, 2).v === 'number') shown++;
+    total(sh, st, row, first, cartons.size, units, shown - cartons.size);
     return {sheet:sh, cartons:cartons.size, units};
   }
 
@@ -1854,13 +1892,38 @@ const R_FULL_ITEM = {'1P-15680-3':48,'1P-16000-6':23,'1P-16280-4':32,'1P-17140-5
 
 // 저장: 파일로 직접 열면 저장이 막히는 브라우저가 있어 실패해도 동작은 계속한다
 let canSave = true;
-const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (_) { canSave = false; return {}; } },
-             set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { canSave = false; } } };
+const ls = { get(k) { let raw = null; try { raw = localStorage.getItem(k); return JSON.parse(raw || '{}'); } catch (_) { canSave = false;
+                       if (raw) try { localStorage.setItem(k + '-bad', raw); } catch (__) {}      // 깨진 값은 덮어쓰기 전에 남겨 둔다
+                       return {}; } },
+             set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); canSave = true; noSave(false); } catch (_) { canSave = false; noSave(true); } } };
+// 저장이 안 되면 어느 화면에서든 보이게 (화면 위에 띄워 다른 것이 밀리지 않고 누르는 것도 막지 않는다)
+function noSave(on) {
+  let el = document.getElementById('nosave');
+  if (!on) return el?.remove();
+  if (el) return;
+  el = document.createElement('div'); el.id = 'nosave'; el.setAttribute('role', 'alert');
+  el.style.cssText = 'position:fixed;left:8px;right:8px;top:4px;z-index:40;pointer-events:none;background:#c8102e;color:#fff;border-radius:10px;padding:6px 12px;font-size:15px;font-weight:800;line-height:1.35';
+  el.textContent = '⚠ 저장이 안 됩니다 (휴대폰 저장 공간 부족). 앱을 닫지 말고 [미리보기]에서 보내 주세요. 첫 화면에서 지난 작업을 삭제하면 다시 저장됩니다.';
+  document.body.appendChild(el);
+}
 let jobs = ls.get(KEY), memory = ls.get(KEY+'-full');   // 작업 / 직접 고친 1박스 수량 기억
 let book=null, bookName='', week='', groups=[], buyer=TABS.some(([k]) => k === ls.get(KEY+'-buyer').v) ? ls.get(KEY+'-buyer').v : 'andover';     // 마지막에 본 바이어
 let job=null, tab=0, box=0;
 
-const save = () => { if (job) { jobs[job.id] = job; try { linkSync(job); } catch (e) { console.warn('연동 실패', e); } ls.set(KEY, jobs); if (job.sent) dirtySoon(job); } };
+// 다른 창(탭)에서 저장하면 바로 다시 읽는다: 옛 목록으로 통째로 덮어쓰지 않게
+function reloadJobs() {
+  let next, mem;
+  try { next = JSON.parse(localStorage.getItem(KEY) || '{}'); mem = JSON.parse(localStorage.getItem(KEY + '-full') || '{}'); } catch (_) { return; }
+  const gone = job && jobs[job.id] && !next[job.id];
+  jobs = next; memory = mem;
+  if (job && jobs[job.id]) job = jobs[job.id];
+  if (gone) { job = null; document.body.classList.remove('preview'); home(); return toast('다른 창에서 지운 작업입니다'); }
+  if (!document.body.classList.contains('preview') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) render();
+}
+addEventListener('storage', e => { if (e.key === KEY) reloadJobs(); });
+addEventListener('pageshow', e => { if (e.persisted) reloadJobs(); });
+
+const save = () => { if (job) { jobs[job.id] = job; keepAuto(); try { linkSync(job); } catch (e) { console.warn('연동 실패', e); } ls.set(KEY, jobs); if (job.sent) dirtySoon(job); } };
 // undo 를 주면 [되돌리기] 버튼을 붙이고 더 오래 띄운다
 const toast = (m, undo) => { const t=$('#toast'); t.textContent=m; t.style.display='block'; clearTimeout(t._h);
   if (undo) { const b=document.createElement('button'); b.type='button'; b.textContent='되돌리기'; b.onclick=()=>{ t.style.display='none'; undo(); }; t.append(b); }
@@ -1922,6 +1985,20 @@ const tabOf = g => g.buyer === 'makower' ? 'andover' : g.buyer;
 const jobKey = (g, order) => `${g.buyer}|${g.label}|${g.drop ? '' : [].concat(order).join('+')}`;
 const COMBO = ['andover', 'riley'];                       // 합본을 지원하는 바이어
 const ordersOf = g => [...new Set(g.rows.map(r => r.order))];
+// 같은 선적인가 (작업 키에는 출고일·도착지가 없어 따로 본다. 저장한 작업의 키는 그대로): 2 = 출고일·도착지가 같다, 1 = 출고일을 모른다, 0 = 다른 선적
+const destOf = x => String(x.dest || '').toUpperCase().replace(/\s+/g, '');
+const dayOf = x => (x.ship || x).dates || [];                    // x = 저장한 작업 또는 리스트 묶음
+function shipScore(x, y) {
+  if (destOf(x) && destOf(y) && destOf(x) !== destOf(y)) return 0;
+  const a = dayOf(x), b = dayOf(y);
+  return !a.length || !b.length ? 1 : a.some(d => b.includes(d)) ? 2 : 0;
+}
+const pickShip = (list, at) => list.filter(x => shipScore(x, at) === 2).at(-1) || list.filter(x => shipScore(x, at) === 1).at(-1);
+const legOf = (j, order) => j.ships?.[order] || j;               // 여러 건을 골라 묶은 합본은 구좌마다 도착지·출고일이 다를 수 있다
+const sentAny = j => !!(j.sent?.sig || j.sent?.kakao || j.sent?.complete);
+const shipText = x => `${dayOf(x).map(d => d.slice(5).replace('-', '/')).join(', ') || '출고일 미정'} ${x.dest || ''}`.trim();
+// 이 작업 키의 카드가 있는 리스트 묶음들
+const cardsOf = key => groups.filter(g => g.drop ? jobKey(g) === key : [ordersOf(g), ...ordersOf(g)].some(o => jobKey(g, o) === key));
 const jobName = j => j.drop ? who(j.label) : j.orders ? j.orders.join(' · ') : j.order || '직접 만든 건';
 // 합본은 구좌마다 PO·컬렉션이 따로
 const infoOf = o => job.orders ? (job.info[o] ||= {po:'', name:''}) : job;
@@ -1933,7 +2010,7 @@ function build(g, order) {
   if (!g.drop) items.sort((x,y) => (multi ? order.indexOf(x.order) - order.indexOf(y.order) : 0) || x.rank - y.rank);
   else if (b === 'andover') { const seen = [...new Set(rows.map(r => r.order))]; items.sort((x, y) => seen.indexOf(x.order) - seen.indexOf(y.order) || x.rank - y.rank); }   // 드롭십도 오더 안에서 FQ → 5" → 10" → 2S
   return {maker:g.buyer === 'makower', ship:{dates:g.dates || [], how:g.how || []}, key:jobKey(g,order), id:`${week}|${jobKey(g,order)}`, week, buyer:b, drop:g.drop, label:g.label, dest:g.dest,
-    order:g.drop||multi?'':order, name:b==='andover' && !multi ? items[0]?.code||'' : '', po:'', date:md(),
+    order:g.drop||multi?'':order, name:b==='andover' && !multi ? items[0]?.code||'' : '', po:'', date:md(), ...(multi && g.ships ? {ships:g.ships} : {}),
     ...(multi ? {orders:order, info:Object.fromEntries(order.map(o => [o, {po:'', name:b==='andover' ? items.find(i=>i.order===o)?.code||'' : ''}]))} : {}),
     mode:g.drop && !Weekly.isLarge(b, rows) ? 'pack' : 'count', ...numberStyle(g.drop, {how:g.how, dates:g.dates}, g.label), ...fcl20Step(g, items), items, changes:[]};
 }
@@ -1956,23 +2033,30 @@ function numberStyle(drop, ship, label) {
   const apart = drop || shipInfoOf(ship, label).air, start = apart ? 5001 : 1001;
   return {start0:start, step:apart ? 'seq' : 'hundred', boxes:[start]};
 }
+// 같은 구좌·품목이 두 줄이면 순서대로 짝짓는다 (첫 줄에 둘째 줄 수량이 덮여 담은 것이 지워지지 않게)
+function lineIds(items) {
+  const n = {}, ids = new Map();
+  items.forEach(it => { const k = `${it.order}|${it.kind}`; n[k] = (n[k] || 0) + 1; ids.set(it, `${k}|${n[k]}`); });
+  return ids;
+}
 function merge(old, now) {   // 새 리스트의 계획수량만 덮어쓰고 현장 입력은 그대로
-  const id = it => `${it.order}|${it.kind}`, seen = new Set(), changes = [];
+  const had = lineIds(old.items), want = lineIds(now.items), seen = new Set(), changes = [];
+  const mine = new Map([...had].map(([it, id]) => [id, it]));
   now.items.forEach(n => {
-    const o = old.items.find(x => id(x) === id(n)); seen.add(id(n));
+    const o = mine.get(want.get(n)); seen.add(want.get(n));
     if (!o) { old.items.push(n); changes.push(`추가 ${n.kind} ${n.plan}`); return; }
     if (o.plan !== n.plan) { changes.push(`${n.kind} ${o.plan} → ${n.plan}`); o.plan = n.plan; if (!o.manual) { o.units = n.plan; trim(o); } }
     o.gone = false;
   });
-  old.items.filter(o => !seen.has(id(o)) && !o.gone && !o.added).forEach(o => { o.gone = true; changes.push(`리스트에서 빠짐 ${o.kind}`); });
+  old.items.filter(o => had.has(o) && !seen.has(had.get(o)) && !o.gone && !o.added).forEach(o => { o.gone = true; changes.push(`리스트에서 빠짐 ${o.kind}`); });
   if (old.orders) old.items.sort((x, y) => old.orders.indexOf(x.order) - old.orders.indexOf(y.order));
-  old.ship = now.ship;
+  old.ship = now.ship; old.dest = now.dest; if (now.ships) old.ships = now.ships;
   old.week = now.week; if (changes.length) old.changes = changes;
   return old;
 }
 // ---------- 구좌별로 미리 적어 둔 패킹을 합본으로 ----------
 const hasPre = it => (it.rows && it.rows.some(r => r.s && r.ea)) || +it.ea > 0;
-const srcFor = (b, o) => Object.values(jobs).filter(x => x.buyer === b && !x.orders && !x.drop && x.mode !== 'pack' && x.order === o && x.items.some(hasPre)).at(-1);
+const srcFor = (b, o, at) => pickShip(Object.values(jobs).filter(x => x.buyer === b && !x.orders && !x.drop && x.mode !== 'pack' && x.order === o && x.items.some(hasPre)), at);   // at = 같은 선적만
 function preRows(src) {                    // 그 구좌 작업의 품목별 줄 (자동 분배로 둔 것도 줄로 풀어서)
   const keep = job; job = src; let list;
   try { list = entries().list; } finally { job = keep; }
@@ -1982,7 +2066,7 @@ function preRows(src) {                    // 그 구좌 작업의 품목별 줄
 function importPre(j) {
   let top = 0, n = 0; j.accBy ||= {};
   j.orders.forEach(o => {
-    const src = srcFor(j.buyer, o); if (!src) return;
+    const src = srcFor(j.buyer, o, legOf(j, o)); if (!src) return;
     const pr = preRows(src), all = pr.flatMap(x => x.rows); if (!all.length) return;
     const min = Math.min(...all.map(r => +r.s)), max = Math.max(...all.map(r => +(r.e || r.s)));
     const off = top ? nextThousand(top) - min : 0;
@@ -1995,7 +2079,7 @@ function importPre(j) {
   if (j.buyer === 'riley') { const a = Object.values(j.accBy).reduce((x, y) => x + y, 0); if (a) j.acc = a; }
   if (n) { j.pre = true; j.preSeen = false; }
   j.offBy = {}; { let t2 = 0; j.orders.forEach(o => { const rs = j.items.filter(i => i.order === o).flatMap(i => (i.rows || []).filter(r => r.s && r.ea)); if (!rs.length) return;
-    const mn = Math.min(...rs.map(r => +r.s)), mx = Math.max(...rs.map(r => +(r.e || r.s))), sr = srcFor(j.buyer, o), sa = sr ? preRows(sr).flatMap(x => x.rows) : [], bm = sa.length ? Math.min(...sa.map(r => +r.s)) : mn; j.offBy[o] = mn - bm; t2 = Math.max(t2, mx); }); }
+    const mn = Math.min(...rs.map(r => +r.s)), mx = Math.max(...rs.map(r => +(r.e || r.s))), sr = srcFor(j.buyer, o, legOf(j, o)), sa = sr ? preRows(sr).flatMap(x => x.rows) : [], bm = sa.length ? Math.min(...sa.map(r => +r.s)) : mn; j.offBy[o] = mn - bm; t2 = Math.max(t2, mx); }); }
   sigAll(j);
   return n;
 }
@@ -2034,8 +2118,9 @@ function pushToCombo(src, combos) {            // 구좌 → 합본
 }
 function pushToOrder(cj, p) {                  // 합본 → 구좌
   const mine = preRows(cj).filter(x => x.it.order === p), all = mine.flatMap(x => x.rows);
-  let t = Object.values(jobs).filter(x => linkable(x) && !x.orders && x.buyer === cj.buyer && x.order === p).at(-1);
-  if (!t) { if (!all.length) return 0; const g = groups.find(x => tabOf(x) === cj.buyer && !x.drop && x.rows.some(r => r.order === p)); if (!g) return 0; t = fillInfo(build(g, p)); }
+  const leg = legOf(cj, p);
+  let t = pickShip(Object.values(jobs).filter(x => linkable(x) && !x.orders && x.buyer === cj.buyer && x.order === p), leg);
+  if (!t) { if (!all.length) return 0; const g = pickShip(groups.filter(x => tabOf(x) === cj.buyer && !x.drop && x.rows.some(r => r.order === p)), leg); if (!g) return 0; t = fillInfo(build(g, p)); t.id = freeId(t.id); }
   if (!all.length && !hasAny(t)) return 0;
   cj.offBy ||= {};
   const tAll = preRows(t).flatMap(x => x.rows), base = tAll.length ? Math.min(...tAll.map(r => +r.s)) : (+t.start0 || 1001);
@@ -2053,24 +2138,66 @@ function linkSync(j) {
   let n = 0;
   if (j.orders) {
     j.sigBy ||= {};
+    const mirrored = !j.pre && !j.orders.some(o => srcFor(j.buyer, o, legOf(j, o)));
     j.orders.forEach(p => { const s = packSig(j, p), was = j.sigBy[p]; if (s === was) return; j.sigBy[p] = s;
       if (was === undefined && !j.items.some(it => it.order === p && hasPre(it))) return;
       n += pushToOrder(j, p); });
+    if (n && mirrored) j.preSeen = true;     // 방금 복사해 준 값을 '미리 적은 패킹' 으로 알리지 않는다 (카드가 끼어들어 화면이 밀렸다)
     j.sig = packSig(j);
   } else {
     const s = packSig(j), was = j.sig; if (s === was) return; j.sig = s;
     if (was === undefined && !hasAny(j)) return;
-    n = pushToCombo(j, Object.values(jobs).filter(x => x.id !== j.id && linkable(x) && x.orders && x.buyer === j.buyer && x.orders.includes(j.order)));
+    n = pushToCombo(j, Object.values(jobs).filter(x => x.id !== j.id && linkable(x) && x.orders && x.buyer === j.buyer && x.orders.includes(j.order) && shipScore(j, legOf(x, j.order))));
   }
   if (n && Date.now() - linkMsg > 4000) { linkMsg = Date.now(); setTimeout(() => toast(j.orders ? '구좌별 작업에도 같은 수치를 저장했습니다' : '이 구좌가 들어 있는 합본에도 같은 수치를 저장했습니다'), 0); }
 }
+// 이미 있는 작업을 덮어쓰지 않는 저장 이름
+function freeId(base, mine) { let id = base; for (let n = 2; jobs[id] && jobs[id] !== mine; n++) id = `${base}|${n}`; return id; }
+// 마지막 출고일이 7일 넘게 지난 작업
+const longGone = j => { const last = [...dayOf(j)].sort().at(-1); if (!last) return false;
+  const [y, m, d] = last.split('-').map(Number), now = new Date();
+  return Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(y, m - 1, d)) / 864e5) > 7; };
 function openJob(g, order) {
   const now = build(g, order);
-  const old = Object.values(jobs).filter(j => j.key === now.key && (!j.fromPast || j.ship?.dates?.[0] === now.ship.dates?.[0])).at(-1);
-  if (!old) { if (now.orders) importPre(now); return now; }
-  if (old.week === week) return merge(old, now);
-  if (!confirm(`${old.week} 에 작업하던 내용이 있습니다.\n\n[확인] 이어서 하기 (바뀐 수량 반영)\n[취소] 새 작업으로 시작`)) return now;
-  delete jobs[old.id]; old.id = now.id; return merge(old, now);
+  const same = Object.values(jobs).filter(j => j.key === now.key), cards = cardsOf(now.key);
+  // 리스트의 다른 선적에 더 맞는 작업은 그 선적 것이다
+  let old = pickShip(same.filter(j => (!j.fromPast || shipScore(j, g) === 2) && cards.every(c => shipScore(j, c) <= shipScore(j, g))), g), asked = false;
+  if (!old) {                                   // 출고일·도착지가 바뀐 저장 작업: 그 선적이 리스트에 따로 없고 품목이 겹치는 것
+    const ids = new Set(now.items.map(it => it.order + '|' + it.kind));
+    const moved = same.filter(j => !j.fromPast && !cards.some(c => shipScore(j, c)) && j.items.some(it => ids.has(it.order + '|' + it.kind))).at(-1);
+    if (moved && sentAny(moved)) {             // 출고가 한참 지난 선적이면 알릴 것 없이 새 작업
+      if (!longGone(moved)) alert(`이미 보낸 작업(${shipText(moved)})은 그대로 두고 새 작업을 만듭니다.\n지금 리스트: ${shipText(g)}\n\n보낸 작업은 첫 화면의 [저장된 작업]에서 볼 수 있습니다.`);
+    }
+    else if (moved && (!(moved.acc || moved.items.some(it => hasPre(it) || it.packs.length))          // 적은 것이 없으면 섞일 것도 없다
+      || confirm(`저장해 둔 작업과 지금 리스트의 출고일·도착지가 다릅니다.\n\n저장한 작업: ${shipText(moved)}\n지금 리스트: ${shipText(g)}\n\n[확인] 같은 선적 (날짜·도착지만 바뀜) → 이어서 하기\n[취소] 다른 선적 → 새 작업 (저장한 작업은 그대로)`))) { old = moved; asked = true; }
+  }
+  if (old && (asked || old.week === week || confirm(`${old.week} 에 작업하던 내용이 있습니다.\n\n[확인] 이어서 하기 (바뀐 수량 반영)\n[취소] 새 작업으로 시작`))) {
+    if (old.week !== week) { delete jobs[old.id]; old.id = freeId(now.id); }
+    return merge(old, now);
+  }
+  now.id = freeId(now.id);
+  if (!old && now.orders) importPre(now);
+  return now;
+}
+
+// 저장한 작업을 바로 열 때도 새 리스트의 수량을 반영한다. 출고일·도착지가 같은 선적이 분명할 때만, 아니면 저장한 그대로
+async function freshen(j) {
+  if (!book || j.fromPast || !(j.orders || j.order || j.drop)) return j;
+  const at = book.sheets.indexOf(j.week);
+  for (const sh of book.sheets.slice(0, at < 0 ? 6 : at + 1)) {          // 작업한 주보다 옛 리스트로는 되돌리지 않는다
+    const gs = await book.groups(sh), keys = j.drop ? [''] : j.orders || [j.order];
+    const hits = keys.map(o => gs.filter(g => tabOf(g) === j.buyer && !!g.drop === !!j.drop && shipScore(legOf(j, o), g) === 2
+      && (j.drop ? jobKey(g) === j.key : g.rows.some(r => r.order === o) && (j.orders || g.label === j.label))));
+    if (hits.every(h => !h.length)) continue;
+    if (hits.some(h => h.length !== 1)) return j;
+    const g = j.orders ? {...hits[0][0], rows:keys.flatMap((o, i) => hits[i][0].rows.filter(r => r.order === o))} : hits[0][0];
+    const now = build(g, j.orders || j.order);
+    return merge(j, {...now, week:sh, ship:j.ship, dest:j.dest, ships:j.ships});
+  }
+  return j;
+}
+async function resume(id) {
+  sheetCt = null; job = await freshen(jobs[id]); tab = box = 0; setupOpen = false; shown = ''; save(); pushView('job'); scrollTo(0,0); render();
 }
 
 // ---------- 카턴 계산 ----------
@@ -2145,22 +2272,29 @@ function recordOf(j, rank, key = j.key) {
 function listItems(b) {
   const key = `${bookName}|${week}|${b}|${groups.length}`;
   if (listCache.key === key) return listCache.items;
-  const items = [];
+  const items = [], seen = new Map();
   groups.filter(g => tabOf(g) === b).forEach(g => {
     const orders = [...new Set(g.rows.map(r => r.order))];
-    (g.drop ? [orders.join(', ')] : orders).forEach(o => items.push({key:jobKey(g, o), rank:items.length, rec:recordOf(build(g, o), items.length)}));
+    (g.drop ? [orders.join(', ')] : orders).forEach(o => {
+      const key = jobKey(g, o), n = (seen.get(key) || 0) + 1, hk = n > 1 ? `${key}#${n}` : key;     // 같은 키의 두 선적도 자리를 따로 잡는다
+      seen.set(key, n);
+      items.push({key, hk, g, rank:items.length, rec:recordOf(build(g, o), items.length, hk)});
+    });
   });
   listCache = {key, items};
   return items;
 }
 // 이 작업의 기록과, 비교할 모든 작업(이 휴대폰 + 리스트 + 다른 휴대폰)
 function numberBook(j) {
-  const list = listItems(j.buyer), ranks = new Map(list.map(x => [x.key, x.rank]));
-  const rankOfJob = x => x.orders && x.orders.length ? Math.min(...x.orders.map(o => ranks.get(x.key.replace(/[^|]*$/, o)) ?? Infinity)) : ranks.get(x.key) ?? Infinity;
-  const latest = new Map(Object.values(jobs).map(x => [x.key, x.id]));
-  const own = Object.values(jobs).filter(x => x.buyer === j.buyer && x.id !== j.id).map(x => recordOf(x, rankOfJob(x), latest.get(x.key) === x.id ? x.key : x.id))
+  const list = listItems(j.buyer);
+  // 저장한 작업이 리스트의 어느 선적 것인가. 날짜만 바뀐 안 보낸 작업은 그 키의 카드가 하나뿐이고 구좌가 같을 때 그 카드
+  const cardFor = (x, key = x.key, leg = x) => { const c = list.filter(i => i.key === key);
+    return c.find(i => shipScore(leg, i.g) === 2) || c.find(i => shipScore(leg, i.g)) || (c.length === 1 && !sentAny(x) && orderKeys(x).some(o => c[0].rec.orders.includes(o)) ? c[0] : null); };
+  const rankOfJob = x => x.orders && x.orders.length ? Math.min(...x.orders.map(o => cardFor(x, x.key.replace(/[^|]*$/, o), legOf(x, o))?.rank ?? Infinity)) : cardFor(x)?.rank ?? Infinity;
+  const latest = new Map(Object.values(jobs).map(x => [cardFor(x)?.hk, x.id]));
+  const own = Object.values(jobs).filter(x => x.buyer === j.buyer && x.id !== j.id).map(x => { const c = cardFor(x); return recordOf(x, rankOfJob(x), c && latest.get(c.hk) === x.id ? c.hk : x.id); })
     .filter(r => r.nums.length || r.rank !== Infinity);
-  const me = recordOf(j, rankOfJob(j));
+  const me = recordOf(j, rankOfJob(j), cardFor(j)?.hk || j.id);
   const used = new Set([me.id, ...own.map(r => r.id)]);
   const planned = list.filter(x => !used.has(x.rec.id)).map(x => x.rec);
   return {me, all:[...own, ...planned]};
@@ -2188,12 +2322,12 @@ function clashLines(j = job) {
 }
 const clashHtml = () => clashLines().map(t => `<div class="warn"><b>${esc(t)}</b></div>`).join('');
 // 작업 화면 위: 컨테이너 선택
-function numberBar() {
+function numberBar(ship = '') {
   const s = shipInfoOf(job.ship, job.label);
   const body = followsCombo ? '<span>번호는 합본을 따름</span>' : !s.date ? '<span>출고일 없음 · 컨테이너 확인 안 함</span>' : s.air ? '<span>FEDEX·트럭 · 컨테이너와 따로</span>'
     : '';
   const list = book && orderKeys(job).length ? '<button class="oqbtn" data-a="oq">📋 오더 수량</button>' : '';
-  return body || list ? `<div class="numbar">${body}${list}</div>` : '';
+  return body || list || ship ? `<div class="numbar">${ship ? ship + list + body : body + list}</div>` : '';
 }
 
 // ---------- 오더 수량표: 한 구좌의 선적건·크기별 (이번 주 리스트 수량). 화면을 밀지 않게 아래에서 올라오는 시트 ----------
@@ -2275,12 +2409,14 @@ function filesCard() {
     ${book && !summary.length ? '<p>이 리스트에는 PO 정보가 없습니다.</p>' : ''}
     ${DRIVE_URL ? '<details><summary>인터넷이 안 될 때: 파일 직접 첨부</summary><input id="file" type="file" multiple></details>' : ''}</div>`;
 }
+let allMine = false;                                        // 저장된 작업을 전부 보기
 let homeY = 0, picking = null;                              // null=보통, 배열=골라 묶는 중
 // 고른 건들을 한 컨테이너로
 function combine(keys) {
   const picked = keys.map(k => { const [gi, o] = k.split('|'); return {g:groups[+gi], o}; });
   const g = {...picked[0].g, rows:picked.flatMap(({g, o}) => g.rows.filter(r => r.order === o)),
-    dates:[...new Set(picked.flatMap(x => x.g.dates))], how:[...new Set(picked.flatMap(x => x.g.how))]};
+    dates:[...new Set(picked.flatMap(x => x.g.dates))], how:[...new Set(picked.flatMap(x => x.g.how))],
+    ships:Object.fromEntries(picked.map(({g, o}) => [o, {dest:g.dest, dates:g.dates}]))};      // 구좌 ↔ 합본 연동은 구좌의 선적으로
   return {g, orders:ordersOf(g), dests:[...new Set(picked.map(x => x.g.dest))]};
 }
 function startJob(g, order) {
@@ -2300,12 +2436,12 @@ function jobState(j) {
   });
 }
 // 같은 선적의 기록인가 (구좌번호가 같아도 다른 주의 다른 선적은 진행 표시를 섞지 않는다)
-const sameShipment = (j, g) => j.week === week || !g.dates?.length || (j.ship?.dates || []).some(d => g.dates.includes(d));
+const sameShipment = (j, g, order) => !!shipScore(legOf(j, order), g) || (j.week === week && !cardsOf(j.key).some(c => shipScore(j, c)));   // 뒤 조건 = 이번 주에 날짜가 바뀐 작업
 // 한 구좌 카드의 진행: 자기 작업, 또는 이 구좌가 들어 있는 합본을 보냈으면 보냄
 function cardState(mine, g, order) {
   const own = jobState(mine.filter(j => j.key === jobKey(g, order) && sameShipment(j, g)).at(-1));
   if (own?.cls === 'sent' || g.drop) return own;
-  const combo = jobState(mine.filter(j => j.orders && !j.drop && j.orders.includes(order) && sameShipment(j, g)).at(-1));
+  const combo = jobState(mine.filter(j => j.orders && !j.drop && j.orders.includes(order) && sameShipment(j, g, order)).at(-1));
   return combo?.cls === 'sent' ? {...combo, text:'✔ 합본으로 본사에 보냄'} : own;
 }
 const stateBar = st => st ? `<i class="prog ${st.cls}"><i style="width:${st.pct}%"></i></i><em class="st ${st.cls}">${st.text}</em>` : '';
@@ -2318,10 +2454,10 @@ function home() {
   if (/KAKAOTALK/i.test(navigator.userAgent)) h += `<div class="warn"><b>카카오톡 안에서 열려 있어 파일 첨부가 안 될 수 있습니다.</b><div class="chips"><button data-a="chrome">크롬으로 열기</button></div></div>`;
   if (lastError) h += `<div class="warn"><b>파일을 읽지 못했습니다</b><br>${esc(lastError)}<br><small>이 화면을 캡처해서 보내 주세요.</small></div>`;
   if (!canSave) h += '<div class="warn">이 방식으로 열면 작업이 저장되지 않습니다. 창을 닫기 전에 PDF 를 저장하세요.</div>';
-  const notUp = DRIVE_URL ? Object.values(jobs).filter(j => j.sent?.sig && !j.sent.complete) : [];
+  const notUp = DRIVE_URL ? Object.values(jobs).filter(j => (j.sent?.sig || j.sent?.error) && !j.sent.complete) : [];
   if (notUp.length) h += `<div class="card notup"><b>⚠ 본사에 아직 안 올라간 건 ${notUp.length}개</b>${notUp.slice(-4).reverse().map(j => `<button data-a="reup" data-id="${esc(j.id)}"><span>${esc(jobName(j))}</span><em>지금 올리기 →</em></button>`).join('')}</div>`;
   const mine = Object.values(jobs).filter(j => j.buyer === buyer);
-  if (mine.length) h += `<div class="card" style="border:2px solid #1d6b3a;margin:0 0 10px"><div style="font-weight:800;font-size:17px;margin-bottom:8px">📂 저장된 작업 · 이어서 하기</div><div class="list">${mine.slice(-6).reverse().map(j=>`<div style="display:flex;gap:6px;align-items:stretch"><button data-a="resume" data-id="${esc(j.id)}" style="flex:1"><b>${esc(jobName(j))}</b>${j.ship ? shipLine(j.ship) : ''}<span>${esc(j.week||'')} · ${esc(j.dest||'')}</span></button><button data-a="deljob" data-id="${esc(j.id)}" aria-label="삭제" style="width:64px;flex:none;border:2px solid #c92a2a;background:#fff;color:#c92a2a;border-radius:12px;font-weight:800;font-size:14px">삭제</button></div>`).join('')}</div></div>`;
+  if (mine.length) h += `<div class="card" style="border:2px solid #1d6b3a;margin:0 0 10px"><div style="font-weight:800;font-size:17px;margin-bottom:8px">📂 저장된 작업 · 이어서 하기</div><div class="list">${mine.slice(allMine ? 0 : -6).reverse().map(j=>`<div style="display:flex;gap:6px;align-items:stretch"><button data-a="resume" data-id="${esc(j.id)}" style="flex:1"><b>${esc(jobName(j))}</b>${j.ship ? shipLine(j.ship) : ''}<span>${esc(j.week||'')} · ${esc(j.dest||'')}</span></button><button data-a="deljob" data-id="${esc(j.id)}" aria-label="삭제" style="width:64px;flex:none;border:2px solid #c92a2a;background:#fff;color:#c92a2a;border-radius:12px;font-weight:800;font-size:14px">삭제</button></div>`).join('')}</div>${mine.length > 6 && !allMine ? `<button class="ghost" data-a="morejobs" style="width:100%">지난 작업 ${mine.length - 6}건 더 보기</button>` : ''}</div>`;
   const older = oldJobs();
   if (older.length) h += `<div class="card"><button class="cmb" data-a="oldjobs" style="height:48px;width:100%">⤵ 이전 앱의 작업 ${older.length}건 가져오기</button></div>`;
   h += filesCard();
@@ -2337,7 +2473,7 @@ function home() {
       if (combos && !picking && !g.drop && ordersOf(g).length > 1) {
         const orders = ordersOf(g);
         h += `<button class="combo" data-a="combo" data-g="${gi}"><span class="badge">컨테이너 합본</span>
-          <b>${orders.length}구좌 함께 작업</b>${shipLine(g)}<span>${esc(orders.join(' · '))} · ${esc(g.dest)}${mine.some(j=>j.key===jobKey(g,orders))?' · 작업 기록 있음':''}${orders.filter(o => srcFor(buyer, o)).length ? ` · 미리 적은 구좌 ${orders.filter(o => srcFor(buyer, o)).length}/${orders.length}` : ''}${stateBar(jobState(mine.filter(j => j.key === jobKey(g,orders) && sameShipment(j, g)).at(-1)))}</span></button>`;
+          <b>${orders.length}구좌 함께 작업</b>${shipLine(g)}<span>${esc(orders.join(' · '))} · ${esc(g.dest)}${mine.some(j=>j.key===jobKey(g,orders))?' · 작업 기록 있음':''}${orders.filter(o => srcFor(buyer, o, g)).length ? ` · 미리 적은 구좌 ${orders.filter(o => srcFor(buyer, o, g)).length}/${orders.length}` : ''}${stateBar(jobState(mine.filter(j => j.key === jobKey(g,orders) && sameShipment(j, g)).at(-1)))}</span></button>`;
       }
       const orders = [...new Set(g.rows.map(r=>r.order))];
       (g.drop ? [orders.join(', ')] : orders).forEach(o => {
@@ -2399,9 +2535,9 @@ function filterPast() {
 async function startPast(c) {
   pastY = scrollY; week = c.sheet; groups = await book.groups(week); await weekInfo();
   const now = build(c.g, c.order), ids = new Set(now.items.map(it => it.order + '|' + it.kind));
-  const saved = Object.values(jobs).filter(j => j.key === now.key && (j.ship?.dates?.[0] === c.date || j.week === week) && j.items.some(it => ids.has(it.order + '|' + it.kind))).at(-1);
+  const saved = pickShip(Object.values(jobs).filter(j => j.key === now.key && (shipScore(j, c.g) === 2 || j.week === week) && j.items.some(it => ids.has(it.order + '|' + it.kind))), c.g);
   if (saved) job = fillInfo(saved);
-  else { job = fillInfo(now); job.fromPast = c.date; if (jobs[job.id]) job.id += '|' + c.date; }
+  else { job = fillInfo(now); job.fromPast = c.date; if (jobs[job.id]) job.id = freeId(job.id + '|' + c.date); }
   tab = box = 0; setupOpen = false; shown = ''; pushView('job'); scrollTo(0,0); render();
 }
 const pastWarn = () => job.fromPast ? `<div class="warn" style="margin:8px 12px"><b>지난 선적입니다 (${esc(job.fromPast.slice(5).replace('-', '/'))} 출고)</b><br>저장해 둔 작업이 없어 카턴번호를 새로 매깁니다. 출력하거나 보내기 전에 번호를 확인하세요.</div>` : '';
@@ -2510,11 +2646,11 @@ function baseNo(i) {
 function preCard() {
   if (!job.orders) return '';
   let h = '';
-  const have = job.orders.filter(o => srcFor(job.buyer, o));
+  const src = o => srcFor(job.buyer, o, legOf(job, o)), have = job.orders.filter(src);
   const range = o => { const r = job.items.filter(x => x.order === o).flatMap(x => rowsOf(x).flatMap(y => [+y.s, +(y.e || y.s)])); return r.length ? `#${Math.min(...r)}~${Math.max(...r)}` : '입력 없음'; };
   if (job.moved) h += `<div class="card diff"><b>구좌 순서에 맞춰 번호를 옮겼습니다</b><div>${job.orders.filter(o => job.moved[o]).map(o => `${esc(o)} #${job.moved[o]}~`).join(' · ')}</div><div><small>박스에 이미 번호를 적었다면 고쳐 적으세요</small></div><div class="chips"><button data-q="movedok">확인했습니다</button></div></div>`;
   if (have.length && !job.preSeen) h += `<div class="card pre"><b>${job.pre ? '미리 적은 패킹을 가져왔습니다' : '구좌별로 미리 적은 패킹이 있습니다'}</b> <small>번호는 구좌 순서대로 이어 붙임</small>
-    <div>${job.orders.map(o => `${esc(o)} ${srcFor(job.buyer, o) ? range(o) : '없음'}`).join(' · ')}</div>
+    <div>${job.orders.map(o => `${esc(o)} ${src(o) ? range(o) : '없음'}`).join(' · ')}</div>
     <div class="chips"><button data-q="reimport">${job.pre ? '다시 가져오기' : '가져오기'}</button><button data-q="preseen">확인했습니다</button></div></div>`;
   return h;
 }
@@ -2691,7 +2827,8 @@ function pending() {
   if (pad.mode === 'join') { const to = +pad.to || (pad.pick ? 0 : nextNo(tab)); return ea && to && !inRun(to) ? {s:to, e:'', ea, mix:true, j:1, ...(inBox(to).length ? {} : {own:1, ...(to !== nextNo(tab) ? {far:1} : {})})} : null; }
   const n = pad.mode === 'run' ? (+pad.n || 0) : 1;
   if (!ea || !n || n > 2000) return null;
-  const s = +pad.start || Numbering.freeBlock(nextNo(tab), n, takenNos);
+  // nextNo 는 첫 번호만 본다: 연속 구간이 이 작업에서 이미 쓴 번호를 넘어가지 않게
+  const s = +pad.start || Numbering.freeBlock(nextNo(tab), n, new Set([...takenNos, ...upTo(job.items[tab]).flatMap(x => rowsOf(x).flatMap(r => Array.from({length:Math.max(0, Math.min((+r.e || +r.s) - +r.s + 1, 3000))}, (_, i) => +r.s + i)))]));
   return {s, e:n > 1 ? s + n - 1 : '', ea, mix:false};
 }
 function viewCount() {
@@ -2703,15 +2840,14 @@ function viewCount() {
   if (!it) { $('#app').innerHTML = h + `<div class="pad">${banner()}${common()}</div>`; return; }
   if (pad.key !== job.id + '|' + tab + '|' + it.kind) resetPad();
   const done = job.items.filter(x => rowsOf(x).length).length, plan = planEA(it), sum = total(it), left = plan - sum;
-  if (job.ship) h += `<div class="shipbar">${shipLine(job.ship)}</div>`;
-  h += pastWarn() + numberBar();
+  h += pastWarn() + numberBar(job.ship ? shipLine(job.ship) : '');     // 출고일과 [오더 수량]은 한 줄에
   h += `<div class="status"><span><b>${use.size}</b> C/T · ${done}/${job.items.length} 품목</span><button class="go" data-q="pdf">미리보기 →</button></div>`;
   if (job.orders) h += `<div class="ords">${job.orders.map(o => { const own = job.items.filter(x => x.order === o), n = own.filter(x => rowsOf(x).length).length;
     return `<button data-q="order" data-o="${esc(o)}" class="${o === it.order ? 'on' : ''} ${own.length && n === own.length ? 'done' : ''}"><b>${esc(o)}</b><span>${esc(infoOf(o).name) || '–'}</span><small>${n}/${own.length} 품목</small></button>`; }).join('')}</div>`;
   h += `<div class="tabs">${job.items.map((x, i) => job.orders && x.order !== it.order ? '' : `<button data-q="tab" data-i="${i}" class="${i === tab ? 'on' : ''} ${rowsOf(x).length ? 'done' : ''}">${esc(x.name)}</button>`).join('')}</div>`;
   h += `<div class="pad qlist">${clashHtml()}${banner()}${preCard()}${ydCard()}${headerCard()}<div class="card sum">${job.orders ? `<div class="got">${esc(it.order)} · ${esc(infoOf(it.order).name)}${infoOf(it.order).po ? ' · PO ' + esc(infoOf(it.order).po) : ''}</div>` : ''}<div class="row"><span class="size" style="font-size:${it.name.length > 9 ? 17 : 24}px">${esc(it.name)}</span>${job.buyer === 'andover' ? `<span>(${it.bpu}개)</span>` : ''}
       <span class="plan">계획 ${plan.toLocaleString()} EA<br><b class="${left < 0 ? 'over' : ''}">${left > 0 ? '남은 ' + left.toLocaleString() : left < 0 ? '+' + (-left).toLocaleString() + ' 초과' : '계획 완료'}</b></span></div>
-      <div class="bar"><i style="width:${plan ? Math.min(100, sum / plan * 100) : 0}%"></i></div><div class="got">입력 <b>${sum.toLocaleString()}</b> EA</div>`;
+      ${it.gone ? '<div class="warn">주간 리스트에서 빠진 품목입니다. 안 보내면 [작업 설정] → [이 품목 빼기]</div>' : ''}<div class="bar"><i style="width:${plan ? Math.min(100, sum / plan * 100) : 0}%"></i></div><div class="got">입력 <b>${sum.toLocaleString()}</b> EA</div>`;
   h += rowsOf(it).map((r, k) => { const n = (+r.e || +r.s) - +r.s + 1;
     const mate = n === 1 ? partners(+r.s) : '';              // 같은 번호를 쓰는 다른 품목 = MIX
     return `<div class="line"><span class="tag2 ${r.j || mate ? 'j' : ''}">${mate || r.j ? 'MIX' : n > 1 ? '연속' : '낱박스'}</span><span class="no" data-q="rowedit" data-i="${k}">#${r.s}${n > 1 ? '~' + r.e : ''}${mate ? `<small class="mate">+ ${esc(mate)}</small>` : ''}</span><span class="q" data-q="rowedit" data-i="${k}">${r.ea}${n > 1 ? ' × ' + n : ''} EA</span><button data-q="del" data-i="${k}" aria-label="이 줄 삭제">×</button></div>`; }).join('')
@@ -2741,22 +2877,24 @@ function viewCount() {
   h += `<div class="keys">${[1,2,3,4,5,6,7,8,9,'⌫',0,'→'].map(k => `<button data-q="key" data-k="${k}">${k}</button>`).join('')}</div>
     <button class="add" data-q="add" ${p ? '' : 'disabled'}>${p ? `${p.j && partners(p.s) ? 'MIX ' : ''}추가  #${p.s}${p.e ? '~' + p.e : ''} · ${p.ea}${p.e ? ' × ' + (p.e - p.s + 1) : ''} EA` : pad.mode === 'join' && pad.pick && !pad.to ? '카톤 번호를 넣으세요' : pad.mode === 'join' && inRun(+pad.to || nextNo(tab)) ? '다른 번호를 넣으세요' : '수량을 입력하세요'}</button></div>`;
   const sameJob = shown === job.id;
-  const scroll = sameJob ? scrollY : 0, left0 = sameJob ? ($('.tabs')?.scrollLeft || 0) : 0;
+  const scroll = sameJob ? scrollY : 0, seen = sameJob && $('.tabs'), at = seen ? [seen.scrollLeft, seen.scrollTop] : [0, 0];
   $('#app').innerHTML = h + rowSheet();
   document.documentElement.style.setProperty('--head', ($('header')?.offsetHeight || 68) + 'px');
   shown = job.id;
   scrollTo(0, scroll);
-  keepTab(left0);
+  keepTab(at);
   if (setupOpen && $('#setup')) $('#setup').hidden = false;
 }
 let shown = '', setupOpen = false;
 // 가로 목록은 보던 위치를 그대로, 고른 품목이 잘려 있을 때만 조금 옮긴다
-function keepTab(left0) {
+function keepTab([left0, top0]) {
   const bar = $('.tabs'), on = bar?.querySelector('.on'); if (!on) return;
-  bar.scrollLeft = left0;
+  bar.scrollLeft = left0; bar.scrollTop = top0;
   const b = bar.getBoundingClientRect(), r = on.getBoundingClientRect();
   if (r.left < b.left + 8) bar.scrollLeft -= b.left + 8 - r.left;
   else if (r.right > b.right - 8) bar.scrollLeft += r.right - (b.right - 8);
+  if (r.top < b.top) bar.scrollTop -= b.top - r.top;
+  else if (r.bottom > b.bottom) bar.scrollTop += r.bottom - b.bottom;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-q]'); if (!b || !job) return;
@@ -2855,6 +2993,8 @@ function check() {
   const alone = [...new Set(job.items.flatMap(it => (it.rows || []).filter(r => r.j && new Set(inBox(+r.s).map(x => x.i)).size < 2).map(r => '#' + r.s)))];
   job.items.forEach((it, i) => { const bad = list[i].filter(x => oddEA(it, x.ea)); if (bad.length) stop.push(`${label(it)}: ${bad.slice(0, 3).map(x => '#' + x.s + ' ' + x.ea + 'EA').join(', ')} 는 ${it.bpu}개 단위가 아닙니다`); });
   if (job.mode !== 'pack' && alone.length) stop.push(`합포 상대가 없는 박스: ${alone.slice(0, 6).join(', ')} (번호를 확인하세요)`);
+  const left = job.items.filter((it, i) => it.gone && list[i].length);
+  if (left.length) stop.push(`주간 리스트에서 빠진 품목이 서류에 들어갑니다: ${left.slice(0, 6).map(label).join(', ')} (안 보내면 적은 값을 지우거나 품목을 빼 주세요)`);
   return {stop, diff};
 }
 function checkedPreview() {
@@ -2883,8 +3023,8 @@ function packingJob() {
     if (job.orders) { info[o] = {po:infoOf(o).po || '', name:infoOf(o).name || ''}; return; }
     info[o] = {po:pick(pos, k, job.po), name:pick(names, k, job.name)};
     if (job.drop) {                               // 드롭십은 구좌마다 PO·컬렉션이 다르다 (입력한 오더가 하나뿐이어도)
-      const t = fillInfo({buyer:job.buyer, dest:job.dest, po:'', name:'', items:[{order:o}]});
-      if (t.po) info[o].po = t.po;
+      const t = autoInfo(o);
+      if (t.po && !(job.poTyped && info[o].po)) info[o].po = t.po;      // 사람이 고친 PO 가 먼저
       if (t.name) info[o].name = t.name;
     }
   });
@@ -2923,10 +3063,9 @@ function category(kind) {
 // 오더번호 옆에 적을 PO (구좌마다 PO 가 다를 때 패킹리스트 줄머리에 같이 보이게)
 function poFor(o) {
   if (job.orders) return infoOf(o).po || '';
-  const t = fillInfo({buyer:job.buyer, dest:job.dest, po:'', name:'', items:[{order:o}]}).po;
-  if (t) return t;
   const os = orderList(), ps = String(job.po || '').split(',').map(x => x.trim()).filter(Boolean);
-  return ps.length === os.length && os.includes(o) ? ps[os.indexOf(o)] : (os.length === 1 ? String(job.po || '') : '');
+  const typed = ps.length === os.length && os.includes(o) ? ps[os.indexOf(o)] : (os.length === 1 ? String(job.po || '') : '');
+  return job.poTyped && typed ? typed : autoInfo(o).po || typed;
 }
 function sheetData() {
   const {list} = entries();
@@ -2945,11 +3084,11 @@ function sheetData() {
   const title = job.drop ? `${buyerName} 드롭십 ${who(job.label)}` : buyerName;
   // 드롭십 담기는 주간 리스트에 표시하던 모양으로: 안 담은 줄도 모두 보여 준다
   const drop = job.mode === 'pack';
-  const rows = drop ? job.items.filter(it => !it.gone).map(it => ({order:it.order, name:category(it.kind), code:itemName(it.kind), qty:it.units, bpu:it.bpu,
+  const rows = drop ? job.items.filter(it => !it.gone || it.packs.length).map(it => ({order:it.order, name:category(it.kind), code:itemName(it.kind), qty:it.units, bpu:it.bpu,
     packs:it.packs.filter(p => p.units).sort((a, b) => a.ct - b.ct).map(p => ({ct:p.ct, ea:p.units * it.bpu}))})) : null;
   // 장마다 그 장에 담긴 구좌의 PO·컬렉션만 머리글에 적는다 (sheet.js)
   const all = orderList(), cs = String(job.name || '').split(',').map(x => x.trim()).filter(Boolean), info = Object.fromEntries(all.map((o, i) => {
-    const f = job.orders ? infoOf(o) : fillInfo({buyer:job.buyer, dest:job.dest, po:'', name:'', items:[{order:o}]});
+    const f = job.orders ? infoOf(o) : autoInfo(o);
     return [o, {po:poFor(o), name:f.name || (cs.length === all.length ? cs[i] : '')}];
   }));
   return {info, buyer:title, orders, collection, po, date:job.date, acc:accOf(), drop, label:`${buyerName.toUpperCase()} 드롭십 ${who(job.label)}`, list:rows, blocks};
@@ -3152,6 +3291,7 @@ async function exportFiles() {
 let DRIVE_URL = "https://script.google.com/macros/s/AKfycbwrLgsClW3eSJeKN8a-Oj7osoCBQ05MYGvzaCDz7-xald1XGMyT50oGGDCoKr4ZqQ2T/exec";                              // 드라이브 서버(Apps Script 웹 앱) 주소. 배포할 때 넣는다
 const CODE_KEY = 'precut2-code';
 const driveCode = () => { try { return localStorage.getItem(CODE_KEY) || ''; } catch (_) { return ''; } };
+let upId = '';                                   // 지금 올리는 작업
 let reviewing = null, reviewFile = null, printFile = null, reviewError = '', reason = '', uploading = null, sendMsg = '';
 const nowText = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const oldList = () => { try { return Object.values(JSON.parse(localStorage.getItem(OLD_KEY) || '{}')); } catch (_) { return []; } };
@@ -3185,6 +3325,7 @@ async function makeReview(run, name, printName) {
   const units = {}; job.items.forEach(it => { units[itemName(it.kind)] = {name:category(it.kind), bpu:+it.bpu || 0}; });
   const info = {title:`${buyerTitle()} ${orderList().join(', ')}`.slice(0, 60), sub:`${job.name || ''}  ·  작업일 ${job.date || ''}  ·  패킹 등록 값으로 만든 라벨입니다`};
   const list = await Send.labels(h.compact);
+  if (run === making && list.some(l => l.nobc)) { (ready.notes ||= []).push('바코드 없는 라벨이 있습니다. 본사에 알려 주세요'); packNotes(ready.notes); }
   if (printName) {                               // 본사 출력용: 라벨지(AL002 2칸 등) 칸에 맞춘 PDF
     const pr = Send.printPdf(list);
     if (run !== making) return;
@@ -3211,7 +3352,7 @@ function paintSend(msg) {
   if (share && ready.length) share.textContent = stale ? '다시 보내기' : complete() ? '한 번 더 보내기' : DRIVE_URL ? '보내기 (카톡 + 드라이브)' : '카톡에 요약+패킹리스트 사진 보내기';
   const names = ready.length ? driveNames() : [];
   const marks = names.map(([label, name]) => `<span class="${done[name] ? 'ok' : ''}">${done[name] ? '✔' : '○'} ${label}</span>`).join('');
-  const state = !DRIVE_URL ? '아직 연결 전' : uploading ? uploading : complete() ? `✔ 올림 ${(s.at || '').split(' ')[1] || ''}` : stale ? '다시 보내야 함' : s.error ? esc(s.error) : '보내기 전';
+  const state = !DRIVE_URL ? '아직 연결 전' : uploading && upId === job.id ? uploading : complete() ? `✔ 올림 ${(s.at || '').split(' ')[1] || ''}` : stale ? '다시 보내야 함' : s.error ? esc(s.error) : '보내기 전';
   let act = '';
   if (stale) act = `<div class="why">다시 보내는 이유 ${['수량', '카톤번호', '품목', '기타'].map(v => `<button data-x="reason" data-v="${v}" class="${reason === v ? 'on' : ''}">${v}</button>`).join('')}</div>`;
   else if (DRIVE_URL && !uploading && s.error) act = `<button class="retry" data-x="${/받기 코드/.test(s.error) ? 'code' : 'retry'}">${/받기 코드/.test(s.error) ? '받기 코드 다시 넣기' : '↻ 남은 것 올리기'}</button>`;
@@ -3235,7 +3376,7 @@ let upov = null, autoUp = '';                    // upov: {phase:'run'|'ok'|'fai
 let upTimer = 0, upLock = null, sharing_ = false;   // sharing_: 카톡 공유창이 아직 안 닫혔다
 const upSec = () => Math.round((Date.now() - upov.t0) / 1000);
 function upShow(names, done) {
-  upov = {phase:'run', names, done, cur:'', error:'', t0:Date.now(), small:false};
+  upov = {id:job.id, phase:'run', names, done, cur:'', error:'', t0:Date.now(), small:false};
   clearInterval(upTimer);
   upTimer = setInterval(() => {
     const t = $('#upsec'); if (t) t.textContent = `${upSec()}초 지남`;
@@ -3263,12 +3404,19 @@ function upPaint() {
       ? `<div class="upmark">✔</div><h2>본사에 다 올렸습니다</h2><div class="upwarn">카톡 사진은 아직 안 보냈습니다</div>${list}<button class="upbig" data-x="share">카톡 사진 보내기</button><button data-x="upclose">닫기</button>`
       : `<div class="upmark">✔</div><h2>본사에 다 올렸습니다</h2><p>${sharing_ ? '카톡까지 보냈으면 앱을 꺼도 됩니다' : '이제 앱을 꺼도 됩니다'}</p>${list}<button class="upbig" data-x="upclose">확인</button>`
     : `<div class="upmark">!</div><h2>아직 다 못 올렸습니다</h2><p>${esc(upov.error)}</p>${list}
-       <button class="upbig" data-x="${code ? 'code' : 'retry'}">${code ? '받기 코드 다시 넣기' : '↻ 다시 올리기'}</button>
+       ${job?.id !== upov.id ? '' : `<button class="upbig" data-x="${code ? 'code' : 'retry'}">${code ? '받기 코드 다시 넣기' : '↻ 다시 올리기'}</button>`}
        <button data-x="upclose">나중에 올리기</button><small>나중에 올리려면 첫 화면의 빨간 버튼을 누르세요</small>`;
 }
 // 남은 파일만 올린다. 셋 다 올라가야 '올렸습니다'
 async function upload() {
-  if (!DRIVE_URL || uploading || !ready.length) return paintSend();
+  if (!DRIVE_URL || !ready.length) return paintSend();
+  if (uploading) {                                 // 앞의 건을 올리는 중: 말없이 빠지지 않게 '안 올라간 건' 에 남긴다
+    if (upId === job.id) return paintSend();
+    const s = job.sent ||= {};
+    if (s.sig !== contentSig()) s.complete = false;
+    if (!s.complete) { s.error = '앞의 건을 올리는 중이라 아직 안 올렸습니다. 끝나면 [남은 것 올리기]를 눌러 주세요'; save(); }
+    return paintSend();
+  }
   const id = job.id, run = making, files = [...ready], code = driveCode(), sig = contentSig();
   const s = job.sent ||= {};
   if (!code) { s.error = '받기 코드를 넣어야 올라갑니다'; save(); upShow(driveNames(), {}); Object.assign(upov, {phase:'fail', error:s.error}); upStop(); upPaint(); return paintSend(); }
@@ -3276,7 +3424,9 @@ async function upload() {
   if (s.sig !== sig) { delete s.kakao; Object.assign(s, {sig, done:{}, complete:false, rev:(s.rev || 0) + 1, reason:revised ? reason || '기타' : ''}); }
   Object.assign(s, where, {error:''}); save();
   const fails = [];
-  uploading = '올리는 중…'; paintSend(''); upShow(names, s.done);
+  // 올리는 동안 다른 창이 저장해 작업을 다시 읽었어도 올린 기록은 남긴다
+  const record = () => { const j = job?.id === id ? job : jobs[id]; if (j) { j.sent = s; jobs[id] = j; ls.set(KEY, jobs); } };
+  upId = id; uploading = '올리는 중…'; paintSend(''); upShow(names, s.done);
   try {
     for (const [i, [label, name]] of names.entries()) {
       if (s.done[name]) continue;
@@ -3284,10 +3434,13 @@ async function upload() {
       if (upov) { upov.cur = name; upPaint(); }
       try {
         let file = files.find(f => f.name === name);
-        if (!file) { await reviewing; const isPrint = /^카톤마크 출력용/.test(name); file = isPrint ? printFile : reviewFile; if (!file) throw new Error((isPrint ? '출력용 라벨 PDF' : '카톤마크 검토본') + '를 만들지 못했습니다' + (reviewError ? ': ' + reviewError : '')); }
+        if (!file) { await reviewing;
+          // 그 사이 다른 작업의 미리보기를 열었으면 reviewFile·printFile 은 그 작업 것이다
+          if (run !== making) throw new Error('올리는 동안 다른 작업을 열어 멈췄습니다. 첫 화면의 빨간 버튼으로 다시 올려 주세요');
+          const isPrint = /^카톤마크 출력용/.test(name); file = isPrint ? printFile : reviewFile; if (!file) throw new Error((isPrint ? '출력용 라벨 PDF' : '카톤마크 검토본') + '를 만들지 못했습니다' + (reviewError ? ': ' + reviewError : '')); }
         const rest = names.map(n => n[1]).filter(n => n !== name && !s.done[n]);
         await Send.post(DRIVE_URL, {action:'savedoc', code, ...where, name, data:await Send.b64(file), revised:s.rev > 1, reason:s.reason, keep:rest.length ? [] : names.map(n => n[1])});
-        s.done[name] = true; save();
+        s.done[name] = true; record();
       } catch (e) {
         fails.push(`${label}: ${e.message}`);
         if (/받기 코드/.test(e.message)) break;          // 틀린 코드로 계속 두드리지 않는다
@@ -3298,8 +3451,9 @@ async function upload() {
     s.complete = names.every(n => s.done[n[1]]);
     s.error = s.complete ? '' : (fails[0] || '올리지 못했습니다');
     if (s.complete) { s.at = nowText(); s.dirtyTold = false; reason = ''; }
-    jobs[id] = job && job.id === id ? job : jobs[id]; ls.set(KEY, jobs);
-    if (job && job.id === id) { if (!s.complete) $('#emg')?.setAttribute('open', ''); paintSend(); }
+    record();
+    if (job && job.id === id && !s.complete) $('#emg')?.setAttribute('open', '');
+    paintSend();
     if (upov) { Object.assign(upov, {phase:s.complete ? 'ok' : 'fail', error:s.error, small:false}); upStop(); upPaint(); navigator.vibrate?.(s.complete ? [120, 80, 120] : 400); }
   }
 }
@@ -3538,6 +3692,15 @@ function fillInfo(j) {
   return j;
 }
 
+// 구좌별 PO·컬렉션. 작업한 주의 값을 작업에 저장해 둔다 (다른 주차를 골라 봐도 서류가 바뀌지 않게)
+function autoInfo(o) {
+  const t = fillInfo({buyer:job.buyer, dest:job.dest, po:'', name:'', items:[{order:o}]});
+  if (job.week !== week) return job.auto?.[o] || t;
+  if (t.po || t.name) (job.auto ||= {})[o] = {po:t.po, name:t.name};
+  return t;
+}
+const keepAuto = () => { if (!job.orders && book) orderList().forEach(autoInfo); };
+
 // 박스 관리창: 번호 변경 · 담긴 품목 수량/이동/빼기 · 박스 삭제
 let sheetCt = null, moving = -1;
 const packsIn = ct => job.items.flatMap((x, k) => x.packs.filter(p => p.ct === ct).map(p => ({k, x, p})));
@@ -3598,11 +3761,11 @@ function viewPack() {
   job.items.forEach((it,i) => {
     const left = it.units - packed(it);
     const where = it.packs.slice().sort((a, b) => a.ct - b.ct).map(p => `<button class="wh" data-a="boxmgr" data-ct="${p.ct}">#${p.ct}×${p.units}</button>`).join('');
-    h += `<div class="item ${left?'':'done'}"><div class="n" data-a="all" data-i="${i}" role="button" tabindex="0"><b>${esc(it.kind)}</b><span>${esc(it.order)}${it.gone?' · 리스트에서 빠짐':''}</span><div class="whs">${where}</div></div>
+    h += `<div class="item ${left?'':'done'}"><div class="n" data-a="all" data-i="${i}" role="button" tabindex="0"><b>${esc(it.kind)}</b><span>${esc(it.order)}${it.gone?' · 리스트에서 빠짐':''}</span></div>
       <button class="qty ${it.units!==it.plan?'diff':''}" data-a="qty" data-i="${i}">${it.units}<small>${it.units!==it.plan?'원래 '+it.plan:'수량'}</small></button>
       <div class="left">${left||'✓'}</div><button class="mini" data-a="one" data-i="${i}" aria-label="1개 담기">＋1</button>
       <button class="mini" data-a="split" data-i="${i}" aria-label="나눠 담기" style="font-size:13px">나눔</button>
-      <button class="mini" data-a="undo" data-i="${i}" aria-label="빼기">－</button></div>`;
+      <button class="mini" data-a="undo" data-i="${i}" aria-label="빼기">－</button><div class="whs">${where}</div></div>`;
   });
   h += common() + '</div>';
   const remain = job.items.reduce((s,it)=>s+it.units-packed(it),0), used = new Set(job.items.flatMap(it=>it.packs.map(p=>p.ct))).size;
@@ -3612,6 +3775,18 @@ function pack(i, units, ct = job.boxes[box]) {
   const it = job.items[i]; units = Math.min(units, it.units - packed(it));
   if (units <= 0) return;
   const p = it.packs.find(p=>p.ct===ct); p ? p.units += units : it.packs.push({ct, units}); buzz();
+}
+// 한 번 눌러 수량이 크게 바뀌는 두 버튼(품목 누르기 = 남은 전량, － = 이 박스에서 전부)은 되돌릴 수 있게
+function undoable(i, change) {
+  const it = job.items[i], was = JSON.stringify(it.packs), had = packed(it), at = job.id, ct = job.boxes[box];
+  change(it);
+  const d = packed(it) - had; if (!d) return;
+  toast(d > 0 ? `#${ct} 에 ${d}개 담았습니다` : `#${ct} 에서 ${-d}개 뺐습니다`, () => {
+    if (job?.id !== at) return;
+    const x = job.items[i]; x.packs = JSON.parse(was);
+    x.packs.forEach(p => job.boxes.includes(p.ct) || job.boxes.push(p.ct)); job.boxes.sort((a, b) => a - b);
+    save(); render();
+  });
 }
 const render = () => job ? (job.mode==='pack' ? viewPack() : viewCount()) : home();
 
@@ -3755,6 +3930,7 @@ document.addEventListener('click', async e => {
 ${jobName(j)} · ${j.week || ''}
 삭제하면 되돌릴 수 없습니다.`)) return; delete jobs[j.id]; ls.set(KEY, jobs); toast('삭제했습니다'); return home(); }
   if (a==='past') return openPast();
+  if (a==='morejobs') { allMine = true; return home(); }
   if (a==='pastclose') return history.state?.view === 'past' ? history.back() : closePast();
   if (a==='openpast') return startPast(pastView.list[+b.dataset.i]);
   if (a==='open') return startJob(groups[+b.dataset.g], b.dataset.o);
@@ -3766,8 +3942,8 @@ ${jobName(j)} · ${j.week || ''}
     if (c.orders.length < 2) return toast('같은 구좌만 골랐습니다');
     if (c.dests.length > 1 && !confirm(`도착지가 다릅니다 (${c.dests.join(', ')}).\n그래도 묶을까요?`)) return;
     return startJob(c.g, c.orders); }
-  if (a==='reup') { sheetCt = null; job = jobs[b.dataset.id]; tab = box = 0; setupOpen = false; shown = ''; pushView('job'); scrollTo(0,0); render(); autoUp = job.id; return checkedPreview(); }
-  if (a==='resume') { sheetCt = null; job = jobs[b.dataset.id]; tab = box = 0; setupOpen = false; shown = ''; pushView('job'); scrollTo(0,0); return render(); }
+  if (a==='reup') { await resume(b.dataset.id); autoUp = job.id; return checkedPreview(); }
+  if (a==='resume') return resume(b.dataset.id);
   if (a==='blank') { const drop = confirm('드롭십(박스에 담기)인가요?\n[확인] 드롭십  [취소] 본선적');
     job = {key:'blank|'+Date.now(), id:'blank|'+Date.now(), week:md(), buyer, drop, label:drop?(ask('거래처 이름')||''):'', dest:'', order:'', name:'', po:'', date:md(),
       mode:drop?'pack':'count', ...numberStyle(drop), items:[], changes:[]};
@@ -3821,7 +3997,7 @@ ${jobName(j)} · ${j.week || ''}
   if (a==='addbox') { job.boxes.push(Numbering.freeBlock(Math.max(...job.boxes)+1, 1, takenNos)); box = job.boxes.length-1; }
   if (a==='boxno') { const v = +ask('이 박스의 카턴번호', job.boxes[box]); if (!v || job.boxes.includes(v)) return;
     const old = job.boxes[box]; job.items.forEach(x => x.packs.forEach(p => { if (p.ct===old) p.ct = v; })); job.boxes[box] = v; }
-  if (a==='all') pack(i, Infinity);
+  if (a==='all') undoable(i, () => pack(i, Infinity));
   if (a==='one') pack(i, 1);
   if (a==='split') { const left = it.units - packed(it); const per = +ask(`${it.kind}\n남은 ${left} 개를 박스당 몇 개씩?`); if (!(per>0) || !left) return;
     let ct = job.boxes[box];
@@ -3829,7 +4005,7 @@ ${jobName(j)} · ${j.week || ''}
     if (job.items.some(x=>x.packs.some(p=>p.ct===ct))) ct = Numbering.freeBlock(Math.max(...job.boxes)+1, 1, takenNos);
     while (it.units - packed(it) > 0) { if (!job.boxes.includes(ct)) job.boxes.push(ct); pack(i, per, ct); ct = Numbering.freeBlock(ct+1, 1, takenNos); }
     job.boxes.sort((x,y)=>x-y); }
-  if (a==='undo') { const k = it.packs.findIndex(p=>p.ct===job.boxes[box]); if (k>=0) it.packs.splice(k,1); else if (it.packs.length) toast(`#${it.packs.at(-1).ct} 박스를 선택한 뒤 빼세요`); }
+  if (a==='undo') undoable(i, () => { const k = it.packs.findIndex(p=>p.ct===job.boxes[box]); if (k>=0) it.packs.splice(k,1); else if (it.packs.length) toast(`#${it.packs.at(-1).ct} 박스를 선택한 뒤 빼세요`); });
   if (a==='qty') { const v = ask(`${it.kind}\n실제 출고 수량 (리스트 ${it.plan})`, it.units); if (v===null || !/^\d+$/.test(v)) return; it.units = +v; it.manual = it.units !== it.plan; trim(it); }
   save(); render();
 });
@@ -3841,7 +4017,7 @@ document.addEventListener('change', async e => {
     toast('선택됨: ' + lastPick);
     if (files.length) await takeFiles(files); else render();
     return; }
-  if (t.id==='week') { week = t.value; groups = await book.groups(week); await weekInfo(); return home(); }
+  if (t.id==='week') { picking = null; week = t.value; groups = await book.groups(week); await weekInfo(); return home(); }
   if (!job) return;
   if (t.dataset.f) { const it = job.items[tab], k = t.dataset.f, v = t.value.replace(/\D/g,''); it[k] = v === '' ? '' : +v;
     if (k==='bpu') it.bpu = it.bpu || 1;
@@ -3851,6 +4027,7 @@ document.addEventListener('change', async e => {
   else if (t.dataset.oi) infoOf(t.dataset.o)[t.dataset.oi] = t.value.trim();
   else if (t.dataset.j) { const k = t.dataset.j; job[k] = k==='start0' ? (+t.value || job.start0) : k==='acc' ? (+t.value.replace(/\D/g,'') || 0) : t.value.trim();
     if (k==='start0') job.startManual = true;
+    if (k==='po') job.poTyped = !!job.po;
     if (k==='start0' && !job.items.some(x=>x.packs.length)) job.boxes = [job.start0]; }
   else return;
   save();
@@ -3896,7 +4073,7 @@ async function openWanted() {
   startJob(g, ordersOf(g)); toast('카톤마크에서 고른 구좌입니다 — 패킹(카톤 번호)을 등록하세요');
   return true;
 }
-async function useBook(b, name) { book = b; bookName = name; pastView = null; await pickWeek(); await weekInfo(); if (job) { fillInfo(job); save(); } else if (!(await openWanted())) home(); }
+async function useBook(b, name) { book = b; bookName = name; pastView = null; picking = null; await pickWeek(); await weekInfo(); if (job) { fillInfo(job); save(); } else if (!(await openWanted())) home(); }
 // 첨부한 리스트는 휴대폰에 기억 (다음에 열 때 다시 안 골라도 됨)
 function store(mode, value, key = 'weekly', db = 'precut2') {
   return new Promise(done => {
@@ -3912,13 +4089,11 @@ function store(mode, value, key = 'weekly', db = 'precut2') {
 // 새로고침: 게시된 최신 앱으로 바꾸고 다시 연다 (저장된 작업·불러온 주간 리스트는 그대로)
 async function refreshApp() {
   toast('최신 버전을 확인합니다…');
+  // 저장해 둔 앱 파일은 지우지 않는다: 지우면 인터넷이 안 될 때 앱이 안 열린다. 화면은 서비스워커가 새것부터 받는다
   try {
-    const ok = navigator.onLine !== false && (await fetch(location.pathname, {cache:'no-store'})).ok;     // 인터넷이 될 때만 옛 파일을 비운다 (안 되면 그냥 다시 열기)
-    if (ok) {
-      await Promise.all((await navigator.serviceWorker?.getRegistrations?.() || []).map(r => r.update().catch(() => {})));
-      await Promise.all((await caches.keys()).filter(k => k.startsWith('precut2-') && k !== 'precut2-inbox').map(k => caches.delete(k)));
-    } else toast('인터넷이 안 되어 화면만 다시 엽니다');
-  } catch (_) {}
+    const regs = await navigator.serviceWorker?.getRegistrations?.() || [];
+    await Promise.race([Promise.all(regs.map(r => r.update())), new Promise(done => setTimeout(done, 4000))]);
+  } catch (_) { toast('인터넷이 안 되어 저장해 둔 화면을 다시 엽니다'); }
   location.reload();
 }
 async function reload() {
