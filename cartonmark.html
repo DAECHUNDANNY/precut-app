@@ -1524,7 +1524,16 @@ if (S.sheetUrl) {
   });
 }
 }
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+// 새 버전 자동 적용: 다시 열 때 확인하고, 첫 단계(컬렉션 고르기)에서 입력 중이 아닐 때만 다시 연다. 작업 중이면 다음에 다시 열 때
+if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !REVIEW) {
+  let fresh = false; let had = !!navigator.serviceWorker.controller;
+  const idle = () => !S.items.length && !S.sheet && !S.blank && !S.rd && !S.pdfUrl && !S.resume && !S.test && !S.guide && !(S.man || []).length && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
+  const apply = () => { if (fresh && idle()) { fresh = false; location.reload(); } };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { fresh = true; apply(); } had = true; });
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { apply(); reg.update().catch(() => {}); } });
+  }).catch(() => {});
+}
 </script>
 </body>
 </html>

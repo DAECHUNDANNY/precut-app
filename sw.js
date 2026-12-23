@@ -1,6 +1,6 @@
-const C='precut2-f3b88656';
+const C='precut2-6d3285a9';
 const F=['./','index.html','cartonmark.html','manifest.webmanifest','icon192-h.png','icon512-h.png','mask512-h.png'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
+self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('precut2-')&&x!==C&&x!=='precut2-inbox').map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 async function receive(req){
   const files=(await req.formData()).getAll('file');
