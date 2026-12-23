@@ -571,6 +571,17 @@ summary{min-height:44px;line-height:44px}
   }
   const sumEA = lines => lines.reduce((s, x) => s + (x.e - x.s + 1) * x.ea, 0);
 
+  // 한 장에 담긴 구좌들의 머리글 정보. 구좌가 하나뿐인 작업은 null (원래 머리글 그대로)
+  function pageHead(data, set) {
+    const info = data.info || {}, all = Object.keys(info);
+    if (all.length < 2) return null;
+    const on = all.filter(o => set.has(o)), list = on.length ? on : all;
+    const uniq = k => [...new Set(list.map(o => info[o][k]).filter(Boolean))].join(', ');
+    // 구좌별 값을 모르면 전체를 그대로 (정보가 빠지지 않게)
+    return {orders: list.join(', '), second: [uniq('po') || data.po ? 'PO #' + (uniq('po') || data.po) : '', uniq('name') || data.collection].filter(Boolean).join('      ')};
+  }
+  const addOrders = (set, v) => String(v || '').split(/[,\s]+/).forEach(o => o && set.add(o));
+
   // ---------- 드롭십: 주간 프리컷 리스트에 손으로 표시하던 모양 ----------
   // data = {drop:true, label, buyer, po, collection, date, blank, list:[{order, code, qty, bpu, packs:[{ct, ea}]}]}
   //   수량 앞 ✓ · 같은 박스에 담은 줄은 빨간 괄호로 묶어 #번호 · 나눠 담은 품목은 수량에 ○ 치고 #번호별 EA
@@ -578,6 +589,7 @@ summary{min-height:44px;line-height:44px}
     const pages = [], X = [50, 250, 440, 790, 930], RIGHT = 1202;   // 거래처 | 오더 | 품목 | 수량 | 박스 표시
     const total = new Set(data.list.flatMap(r => r.packs.map(p => p.ct))).size;
     let c, y, top;
+    const onOrders = [], many = !!pageHead(data, new Set()), secondAt = [];
     const text = (t, x, ty, size, {color = INK, align = 'left', bold = true, max} = {}) => {
       c.fillStyle = color; c.textAlign = align; c.textBaseline = 'alphabetic';
       let s = size; c.font = `${bold ? 700 : 400} ${s}px ${FONT}`;
@@ -598,7 +610,8 @@ summary{min-height:44px;line-height:44px}
       y = 92;
       wrap(data.buyer, 46, W - 120).forEach(l => { text(l, 50, y, 46); y += 56; });
       const second = [data.po ? 'PO #' + data.po : '', data.collection].filter(Boolean).join('      ');
-      if (second) wrap(second, 30, W - 120).forEach(l => { text(l, 50, y, 30); y += 42; });
+      if (many) { secondAt.push(y); onOrders.push(new Set()); y += 42 * wrap(second, 30, W - 120).length; }     // 내용은 장이 다 찬 뒤에
+      else if (second) wrap(second, 30, W - 120).forEach(l => { text(l, 50, y, 30); y += 42; });
       y += 6; top = y;
       line(X[0], y, X[4], y, 3);
     }
@@ -656,6 +669,7 @@ summary{min-height:44px;line-height:44px}
         const h = rowH(r);
         if (y + h > END) { flush(); close(); page(); }
         const mid = y + h / 2 + 11, packed = r.packs.reduce((s, p) => s + p.ea, 0), want = r.qty * (r.bpu || 1);
+        if (many) addOrders(onOrders.at(-1), r.order);
         const nos = String(r.order).split(', ');          // 구좌가 여럿이면 줄을 나눠 칸 안에
         nos.forEach((no, i) => text(no, (X[1] + X[2]) / 2, mid + (i - (nos.length - 1) / 2) * (nos.length > 1 ? 23 : 0), nos.length > 1 ? 24 : 28, {align: 'center', max: 178}));
         if (r.name && r.name !== r.code) {          // 큰 분류 + 그 아래 품목명
@@ -686,6 +700,7 @@ summary{min-height:44px;line-height:44px}
     if (data.acc) text(`+ 부자재 ${data.acc} C/T`, 720, y + 130, 46, {color: RED, max: RIGHT - 720});
     pages.forEach((canvas, n) => {
       c = canvas.getContext('2d');
+      if (many) wrap(pageHead(data, onOrders[n]).second, 30, W - 120).forEach((l, i) => text(l, 50, secondAt[n] + i * 42, 30));
       text(`${n + 1} / ${pages.length} 장`, W / 2, H - 48, 34, {color: RED, align: 'center'});
       c.strokeStyle = RED; c.lineWidth = 3; c.beginPath();
       if (c.roundRect) { c.roundRect(W / 2 - 100, H - 88, 200, 56, 28); c.stroke(); }
@@ -699,6 +714,8 @@ summary{min-height:44px;line-height:44px}
     const onPage = [], seen = new Set();          // 장마다 박스 합계 (오른쪽 빨간 숫자의 합)
     const tally = n => { onPage[pages.length - 1] = (onPage[pages.length - 1] || 0) + n; };
     let c, y;
+    const onOrders = [], many = !!pageHead(data, new Set());
+    const mine = b => { if (many) addOrders(onOrders.at(-1), b.no || b.order); };
     const text = (t, x, ty, size, {color = INK, align = 'left', bold = true, max} = {}) => {
       c.fillStyle = color; c.textAlign = align; c.textBaseline = 'alphabetic';
       let s = size;
@@ -721,10 +738,13 @@ summary{min-height:44px;line-height:44px}
       pages.push(canvas); c = canvas.getContext('2d');
       c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
       y = 96;
+      if (many) { onOrders.push(new Set()); rule(60, 184, W - 60, 4); y = 232; }     // 머리글은 장이 다 찬 뒤에
+      else {
       wrap([data.buyer, data.orders].filter(Boolean).join('   '), 46, W - 140).forEach(l => { text(l, 70, y, 46); y += 60; });
       const second = [data.po ? 'PO #' + data.po : '', data.collection].filter(Boolean).join('      ');   // PO# 오른쪽에 컬렉션명
       if (second) wrap(second, 40, W - 140).forEach(l => { text(l, 70, y, 40); y += 52; });
       rule(60, y - 22, W - 60, 4); y += 24;
+      }
       // 왼쪽: 날짜와 총 박스 (첫 장은 크게)
       text(data.date || '', 70, y + 50, 64, {color: RED});
       c.strokeStyle = RED; c.lineWidth = 5; c.strokeRect(64, y + 82, 270, 104);
@@ -754,6 +774,7 @@ summary{min-height:44px;line-height:44px}
         if (b.head && b.head !== head) { text(b.head, 360, y + 36, 34, {max: W - 420}); y += 56; head = b.head; }
         lines.forEach((x, k) => {
           if (y + 58 > H - 130) { page(); head = null; }
+          mine(b);
           if (!k) { text(b.name, 380, y + 42, 38, {max: 215}); if (b.code && String(b.name).toUpperCase().replace(/\s+/g, '').replace('1YDS', '1YD') !== String(b.code).toUpperCase().replace(/\s+/g, '')) text(b.code, 380, y + 74, 26, {color: '#333', max: 232}); }
           text('#' + x.s + (x.e > x.s ? ' ∫ ' + x.e : ''), 620, y + 42, 38, {max: 250});
           text(num(x.ea), 1000, y + 42, 38, {align: 'right'}); text('EA', 1012, y + 42, 32);
@@ -790,6 +811,7 @@ summary{min-height:44px;line-height:44px}
       label();
       list.forEach(r => {
         if (y + heightOf(r) > H - 130) { page(); head = null; top = y; first = false; label(); }
+        mine(b);
         const blank = (x, bx, w) => rule(x, bx + 6, x + w, 2);
         const line = (no, ea, ly) => {
           text('#', 620, ly, 40);
@@ -824,6 +846,11 @@ summary{min-height:44px;line-height:44px}
     });
     pages.forEach((canvas, n) => {                     // 장수는 아래 가운데 빨간 글씨
       c = canvas.getContext('2d');
+      if (many) {
+        const h = pageHead(data, onOrders[n]);
+        text([data.buyer, h.orders].filter(Boolean).join('   '), 70, 96, 46, {max: W - 140});
+        text(h.second, 70, 156, 40, {max: W - 140});
+      }
       // 오른쪽 빨간 박스 수 아래: 이 장의 박스 합계 (빈 양식은 손으로 적는 칸)
       rule(1040, H - 122, 1214, 3, RED);
       text('이 장', 1030, H - 66, 30, {color: RED, align: 'right'});
@@ -2909,7 +2936,7 @@ function sheetData() {
     const order = job.order || it.order;
     const head = job.orders ? [order, infoOf(order).po ? 'PO #' + infoOf(order).po : '', infoOf(order).name].filter(Boolean).join('   ')
       : (job.drop || manyOrders) && job.mode !== 'none' && it.order ? [it.order, poFor(it.order) ? 'PO #' + poFor(it.order) : ''].filter(Boolean).join('   ') : '';
-    return {key:`${i}|${it.order}|${it.kind}`, index:i, order:it.order, head, code:itemName(it.kind), name:category(it.kind), color:it.color, bpu:it.bpu, plan:job.mode === 'pack' ? it.units * it.bpu : planEA(it),
+    return {key:`${i}|${it.order}|${it.kind}`, index:i, order:it.order, no:order, head, code:itemName(it.kind), name:category(it.kind), color:it.color, bpu:it.bpu, plan:job.mode === 'pack' ? it.units * it.bpu : planEA(it),
       lines:[...list[i]].sort((a, b) => a.s - b.s).map(x => ({s:x.s, e:x.e, ea:x.ea, mix:!!x.mix, j:x.e === x.s && joined.has(x.s)})), gone:it.gone};
   }).filter(b => b.lines.length);
   const orders = job.orders ? job.orders.join(', ') : job.order || [...new Set(job.items.flatMap(i => i.order.split(/[,\s]+/)))].filter(Boolean).join(', ');
@@ -2920,7 +2947,12 @@ function sheetData() {
   const drop = job.mode === 'pack';
   const rows = drop ? job.items.filter(it => !it.gone).map(it => ({order:it.order, name:category(it.kind), code:itemName(it.kind), qty:it.units, bpu:it.bpu,
     packs:it.packs.filter(p => p.units).sort((a, b) => a.ct - b.ct).map(p => ({ct:p.ct, ea:p.units * it.bpu}))})) : null;
-  return {buyer:title, orders, collection, po, date:job.date, acc:accOf(), drop, label:`${buyerName.toUpperCase()} 드롭십 ${who(job.label)}`, list:rows, blocks};
+  // 장마다 그 장에 담긴 구좌의 PO·컬렉션만 머리글에 적는다 (sheet.js)
+  const all = orderList(), cs = String(job.name || '').split(',').map(x => x.trim()).filter(Boolean), info = Object.fromEntries(all.map((o, i) => {
+    const f = job.orders ? infoOf(o) : fillInfo({buyer:job.buyer, dest:job.dest, po:'', name:'', items:[{order:o}]});
+    return [o, {po:poFor(o), name:f.name || (cs.length === all.length ? cs[i] : '')}];
+  }));
+  return {info, buyer:title, orders, collection, po, date:job.date, acc:accOf(), drop, label:`${buyerName.toUpperCase()} 드롭십 ${who(job.label)}`, list:rows, blocks};
 }
 async function pageImages() {
   return toImages(Sheet.draw(sheetData()));
