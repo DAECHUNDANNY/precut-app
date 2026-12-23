@@ -348,8 +348,8 @@ const BRANDS = {
   riley:   {name:'RILEY',   w:150, h:100, pw:100, ph:150, rot:true, copies:4, start0:1001, title:'RILEY BLAKE DESIGNS'},
   andover: {name:'ANDOVER', w:100, h:150, pw:100, ph:150, copies:2, start0:5001, title:'ANDOVER FABRICS INC'},
 };
-const DEFAULT_SHEET = 'https://docs.google.com/spreadsheets/d/1ztYUf6H94AJldT0L_8XWu14e6CoOYJiwOS6VwhD1qQM/edit?usp=sharing';
-const S = {sheetUrl:localStorage.getItem('cm2_sheet') || DEFAULT_SHEET, srcLabel:'', showAllColls:false, advOpen:'', db:(() => { try { return JSON.parse(localStorage.getItem('cm2_bcdb') || 'null'); } catch (_) { return null; } })(), dbMsg:'', dbColl:'', mode:localStorage.getItem('cm2_mode') === 'drop' ? 'drop' : 'main', blankNo:false, noBc:false, brand:localStorage.getItem('cm2_brand') === 'andover' ? 'andover' : 'riley', items:[], mix:{}, sel:new Set(), po:'', coll:'', style:'A', start0:localStorage.getItem('cm2_brand') === 'andover' ? 5001 : 1001, hundred:true, pdfOnce:localStorage.getItem('cm2_once') === '1', setupOpen:true, range:false, anchor:0, sheet:null, toast:null, msg:'', pdfUrl:'', pdfName:'', pdfLabels:0};
+// 바코드 시트 주소는 공개 소스에 두지 않는다: 본사가 올리는 리스트에 실려 와서 cm2_sheet 에 저장된다
+const S = {sheetUrl:localStorage.getItem('cm2_sheet') || '', srcLabel:'', showAllColls:false, advOpen:'', db:(() => { try { return JSON.parse(localStorage.getItem('cm2_bcdb') || 'null'); } catch (_) { return null; } })(), dbMsg:'', dbColl:'', mode:localStorage.getItem('cm2_mode') === 'drop' ? 'drop' : 'main', blankNo:false, noBc:false, brand:localStorage.getItem('cm2_brand') === 'andover' ? 'andover' : 'riley', items:[], mix:{}, sel:new Set(), po:'', coll:'', style:'A', start0:localStorage.getItem('cm2_brand') === 'andover' ? 5001 : 1001, hundred:true, pdfOnce:localStorage.getItem('cm2_once') === '1', setupOpen:true, range:false, anchor:0, sheet:null, toast:null, msg:'', pdfUrl:'', pdfName:'', pdfLabels:0};
 
 // ---------- 바코드 (UPC-A / EAN-13) ----------
 const LC = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
