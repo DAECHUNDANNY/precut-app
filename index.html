@@ -1822,6 +1822,7 @@ const A_FULL = {'5':13,'10':10,'2S':10,'1S':13,'3S':10,'FQ':{14:8,15:8,16:7,19:6
 const A_FULL_CODE = {'2S-AMER-40':1,'5-CHAR-42':10,'F8-VERM-36':5,'FQ-AMER-27':4,'FQ-CHAR-18':7,'FQ-ELENI-26':3,'FQ-KIND-27':4,'FQ-PANA-32':4,'FQ-SHAD-40':7};
 const R_FULL = {'5':200,'10':50,'RP':40,'RPN':{21:85},'FQ':{10:50,12:40,15:34,16:30,18:28,19:24,20:26,21:26,22:24,24:21,25:21,26:16,27:18,28:21,30:16,31:14,32:14,33:14,36:12,37:14,40:14,9:56}};
 const R_FULL_CODE = {'10-120-BLACKBOARD-42':46,'10-120-BLEACHED-42':48,'10-120-BOYBLUE-42':48,'10-120-BWHITE-42':48,'10-120-CHAMPAGNE-42':48,'10-120-CHRISTMAS-42':48,'10-120-CLOUD-42':48,'10-120-COBBLESTONE-42':46,'10-120-COTTON-42':48,'10-120-DAHLIARED-42':48,'10-120-IVORY-42':48,'10-120-LECREME-42':48,'10-120-OFFWHITE-42':48,'10-120-OXFORD-42':48,'10-120-PEBBLE-42':48,'10-120-PITCHBLACK-42':48,'10-120-PRETTYPINK-42':48,'10-120-RBLACK-42':48,'10-120-RHOTPINK-42':48,'10-120-RWHITE-42':48,'10-120-SILVER-42':48,'10-120-SONGBIRD-42':48,'10-16510-42':48,'10-16580-42':51,'10-805-WHITE-42':48,'5-120-BOYBLUE-42':192,'5-120-BWHITE-42':192,'5-120-CHRISTMAS-42':192,'5-120-CLOUD-42':192,'5-120-COTTON-42':192,'5-120-IVORY-42':192,'5-120-LECREME-42':192,'5-120-OFFWHITE-42':192,'5-120-PITCHBLACK-42':192,'5-120-RBLACK-42':192,'5-120-RWHITE-42':192,'5-120-SCHOOLHOUSE-42':192,'FQ-15340-21':24,'FQ-15400-21':24,'FQ-15470-21':24,'FQ-15640-21':24,'FQ-15720-15':31,'FQ-15850-15':31,'FQ-15910-21':24,'FQ-15940-21':24,'FQ-16070-9':50,'FQ-16220-27':16,'FQ-16510-22':21,'FQ-16530-21':24,'FQ-16580-21':24,'FQ-16680-21':24,'FQ-16990-26':21,'FQ-17140-28':16,'FQ-17210-26':20,'FQ-17320-21':24,'FQ-17420-21':24,'FQ-17450-21':24,'FQ-17490-21':24,'FQ-17530-21':24,'FQ-17660-24':22,'FQ-17860-27':24,'FQ-18020-21':24,'FQ-18040-21':24,'FQ-18080-24':22,'FQ-18180-24':22,'FQ-5720-18':12,'FQ-GRO120-12':38,'FQ-SAS120-12':34,'FQ-STO120-12':38,'FQ-WAR120-24':20};
+const R_FULL_ITEM = {'1P-15680-3':48,'1P-16000-6':23,'1P-16280-4':32,'1P-17140-5':34,'1P-17340-4':35,'1P-17840-3':50,'1P-18520-7':20,'1P-18588-PANEL':125,'1P-18756-PANEL':90,'1P-9770-WILDERNESS':37,'1P-HD11216-PANEL':36,'1P-PANEL':85,'1P-PD120-PANEL':100,'HQC79':40,'HQC99':70,'KT-15160':7,'KT-15190':10,'KT-15400':8,'KT-15401':7,'KT-15402':19,'KT-15470':7,'KT-15480':19,'KT-15490':7,'KT-15860':7,'KT-15980':7,'KT-16000':7,'KT-16190':7,'KT-16280':7,'KT-16320':7,'KT-16530':7,'KT-16870':20,'KT-16920':7,'KT-17000':7,'KT-17010':7,'KT-17250':8,'KT-17280':14,'KT-17450':6,'KT-17660':7,'KT-17661':19,'KT-17860':14,'KT-17890':8,'KT-17910':10,'KT-18180':6,'KT-18580':14,'KT-18740':7,'KT-18741':20,'KT-18750':16,'KT-18770':20,'KT-48999':6,'KT-49000':6,'KTTB-38535':27,'KTTB-38539':12,'KTTB-38540':12,'KTTB-38541':12,'RG-KT-100ACRE-DAE':13,'SW120-2':30,'SW120-2SM':125,'SW805-2':135};
 // 표 끝
 
 // 저장: 파일로 직접 열면 저장이 막히는 브라우저가 있어 실패해도 동작은 계속한다
@@ -1865,10 +1866,11 @@ function rawInfo(b, kind) {
     if (k.startsWith('RP-')) return make('Jelly Roll', 'Jelly Roll', ex || R_FULL.RPN[m && m[3]] || R_FULL.RP, 2);
     if ((m = k.match(/^FQ-.*?-(\d+)$/))) return make(`F.Q(${m[1]})`, `F.Q(${m[1]})`, ex || R_FULL.FQ[+m[1]]||0, 3);
     if (k.startsWith('1YD')) { const n = k.replace(/^1YDS?/, '1yds'); return {name:n, label:n, bpu:1, full:0, rank:4, small:true}; }
-    if (k.startsWith('1P')) return {name:kind, label:kind, bpu:1, full:0, rank:5, small:true};
-    if (k.startsWith('KT')) return {name:kind, label:kind, bpu:1, full:0, rank:6};
+    const own = R_FULL_ITEM[k] || 0;          // 키트·SW·RG·HQC·1P: 품목마다 정해진 한 박스 수량 (SR 2024~)
+    if (k.startsWith('1P')) return {name:kind, label:kind, bpu:1, full:own, rank:5, small:true};
+    if (k.startsWith('KT')) return {name:kind, label:kind, bpu:1, full:own, rank:6};
     if (k.startsWith('HEADER')) { const c = kind.replace(/^HEADER\s*/i,''); return {name:'Header '+c, label:'Header '+c.replace(/^[A-Z]*\d+[A-Z]?-/i,''), header:c, bpu:1, full:0, rank:8, small:true}; }
-    return {name:kind, label:kind, bpu:1, full:0, rank:7};
+    return {name:kind, label:kind, bpu:1, full:own, rank:7};
   }
   const c = kind.match(/\d{1,2}-\d{1,2}-\d{2,4}(-\d+)?/);
   return {name:c ? c[0] : kind, color:c ? c[0] : '', title:kind.split('/')[0], bpu:1, full:0, rank:0};
