@@ -916,7 +916,7 @@ summary{min-height:44px;line-height:44px}
   const YELLOW = 'FFFFFF00', HEAD = 'FFFFFFCC', TOTAL = 'FFFFF2CC';
 
   function Sheet(title) {
-    const cells = new Map(), sh = {title, cells, merges:[], widths:{}, heights:{}, defaultHeight:null, fit:null};
+    const cells = new Map(), sh = {title, cells, merges:[], widths:{}, heights:{}, defaultHeight:null};
     const get = (r, c) => { const k = r + ',' + c; if (!cells.has(k)) cells.set(k, {r, c, v:null, f:null, s:{}}); return cells.get(k); };
     sh.get = get;
     sh.cell = (r, c, v, o = {}) => {
@@ -992,13 +992,14 @@ summary{min-height:44px;line-height:44px}
         return `<row r="${r}"${ht ? ` ht="${ht}" customHeight="1"` : ''}>${cells}</row>`;
       }).join('');
       const cols = Object.entries(sh.widths).map(([k, w]) => { const n = k.charCodeAt(0) - 64; return `<col min="${n}" max="${n}" width="${w}" customWidth="1"/>`; }).join('');
-      return XML + `<worksheet ${NS}>` + (sh.fit ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '')
+      return XML + `<worksheet ${NS}>` + '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
         + '<sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews>'
         + `<sheetFormatPr defaultRowHeight="${sh.defaultHeight || 15}"${sh.defaultHeight ? ' customHeight="1"' : ''}/>`
         + `<cols>${cols}</cols><sheetData>${data}</sheetData>`
         + (sh.merges.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '')
-        + '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>'
-        + (sh.fit ? `<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="${sh.fit.height}"/>` : '')
+        // 인쇄: A4 세로에 폭 1쪽, 길면 다음 쪽으로 (precut_packing_core.build_sheet 와 같게)
+        + '<printOptions horizontalCentered="1"/><pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0" footer="0"/>'
+        + '<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>'
         + '</worksheet>';
     });
     const side = (n, on) => on ? `<${n} style="thin"/>` : `<${n}/>`;
@@ -1030,8 +1031,6 @@ summary{min-height:44px;line-height:44px}
   // 번들 품목이 아닌 것(3YD- 야드 등)은 1개 = 1 UNIT, 번들 문구도 적지 않는다 (SR 실서류와 같게)
   const BUNDLE_RE = /^(FQ|F8|2S|1S|3S|10|5)-/i;
   const bundles = kind => !BUNDLE_RE.test(kind) ? 1 : /^(5|1S)-/i.test(kind) ? 12 : 4;
-  const SIZE_ORDER = ['5', '10', '2S', 'FQ', 'F8'];
-  const sizeRank = kind => { const i = SIZE_ORDER.indexOf(kind.toUpperCase().split('-')[0].replace('.', '')); return i < 0 ? SIZE_ORDER.length : i; };
   // 드롭십 제외 구좌(DCUD-…, 옛 DCTD-…)와 샘플(DCUS-…)은 CM, 본 오더(DCU-…)는 CD (SR 실서류 2026 전체 대조)
   const isCM = o => /^DC[A-Z][DS]-/.test(o);
   const andoverItem = o => /^DC[A-Z]D-/.test(o) ? 'CM20 60X60 44/45"' : 'CD20 60X60 44/45"';
@@ -1149,8 +1148,9 @@ summary{min-height:44px;line-height:44px}
       return {label, rows, order:grp.order, kind:grp.kind, carry:[], receivers:[], gives:[]};
     });
     shareCartons(cats, warnings);
-    const base = cats.map((_, i) => i);
-    if (!riley && job.orders.length < 2) base.sort((a, b) => sizeRank(cats[a].kind) - sizeRank(cats[b].kind) || a - b);
+    // SR(2025·2026): 품목 블록은 카톤번호 순 (크기·입력 순서가 아니다)
+    const firstNo = c => Math.min(1e9, ...c.rows.map(r => r.ct));
+    const base = cats.map((_, i) => i).sort((a, b) => firstNo(cats[a]) - firstNo(cats[b]) || a - b);
     const keys = orderCats(cats, base);
 
     const orders = job.orders;
@@ -1224,9 +1224,7 @@ summary{min-height:44px;line-height:44px}
         for (let c = x.s; c <= x.e; c++) lines.push({cat, label, ct:c, units:Math.round(x.ea / per)});
       });
     });
-    const seen = new Map();
-    lines.forEach((l, i) => { if (!seen.has(l.ct)) seen.set(l.ct, i); });
-    lines = lines.map((l, i) => [l, i]).sort((a, b) => seen.get(a[0].ct) - seen.get(b[0].ct) || a[1] - b[1]).map(x => x[0]);
+    lines.sort((a, b) => a.ct - b.ct);                // 카톤번호 순. 같은 박스는 입력한 품목 순서 그대로
 
     const orders = job.orders;
     // 앞자리가 0 인 PO(000123)는 글자 그대로 둬야 0 이 안 사라진다
@@ -1269,7 +1267,6 @@ summary{min-height:44px;line-height:44px}
     }
     const units = sum(lines.map(l => l.units));
     total(sh, st, first + lines.length, first, ctRuns.length, units);
-    sh.fit = {height:1};
     return {sheet:sh, cartons:ctRuns.length, units};
   }
 
@@ -1377,8 +1374,14 @@ summary{min-height:44px;line-height:44px}
   function split(job) {
     if (job.drop || !job.orders || job.orders.length < 2) return [job];
     const groups = [];
+    // 한 줄에 같이 적힌 구좌('DCV-0101, DCVD-0102')는 한 시트: 나누면 뒤 번호가 INVOICE NO 에서 빠진다
+    const own = o => job.buyer === 'riley' ? (job.info[o]?.po || '') : o, keyOf = new Map(job.orders.map(o => [o, own(o)]));
+    for (const x of job.lines) {
+      const keys = ordersIn(x.order).filter(o => keyOf.has(o)).map(o => keyOf.get(o));
+      for (const [o, k] of keyOf) if (keys.includes(k)) keyOf.set(o, keys[0]);
+    }
     for (const o of job.orders) {
-      const key = job.buyer === 'riley' ? (job.info[o]?.po || '') : o;
+      const key = keyOf.get(o);
       let gr = groups.find(x => x.key === key); if (!gr) groups.push(gr = {key, orders:[]});
       gr.orders.push(o);
     }
