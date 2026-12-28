@@ -1291,7 +1291,9 @@ function printParts(cartons) {
   const parts = [];
   cartons.forEach((c, i) => { let p = parts.at(-1); if (!p || p.n + c.n > PRINT_MAX) parts.push(p = {n:0, html:'', nos:[], from:i + 1}); p.n += c.n; p.html += c.html; p.to = i + 1; if (c.no !== '') p.nos.push(c.no); });
   parts.forEach(p => { const a = p.nos.length ? p.nos[0] : p.from, z = p.nos.length ? p.nos.at(-1) : p.to, range = a === z ? `${a}` : `${a}~${z}`;
-    p.cartons = p.to - p.from + 1; p.name = p.nos.length ? range : `빈 라벨 ${range}번째`; });
+    p.cartons = p.to - p.from + 1;
+    const gap = p.nos.length && z - a + 1 !== p.nos.length;          // 드문드문 고른 번호를 이어진 것처럼 보이지 않게
+    p.name = !p.nos.length ? `빈 라벨 ${range}번째` : !gap ? range : p.nos.length < 5 ? p.nos.join(', ') : `${range} 중 ${p.nos.length}개`; });
   return parts;
 }
 // 보낸 묶음 표시는 내용(종류·라벨·매수)으로 찾는다 → 선택이나 수량이 바뀌면 새로 시작

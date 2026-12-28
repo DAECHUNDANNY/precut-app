@@ -1403,6 +1403,8 @@ summary{min-height:44px;line-height:44px}
     if (!job.orders.length) { job = {...job, orders:['(오더번호 없음)']}; warnings.push('오더번호가 없습니다.'); }
     const missing = job.orders.filter(o => !job.info[o]?.po);
     if (missing.length) warnings.push(`PO NO 가 비어 있습니다: ${missing.join(', ')}`);
+    const tail = job.orders.filter(o => /-[XY]$/.test(o));        // 본사 자료는 꼬리표를 떼고 PO 를 모은다
+    if (tail.length) warnings.push(`${tail.join(', ')}: 꼬리표(-X·-Y) 오더는 기본 오더와 PO 가 다를 수 있습니다. PO 를 확인하세요.`);
     if (job.buyer === 'riley') warnings.push('라일리 ITEM 은 오더번호로 정했습니다 (광폭 57/58" 이면 직접 고치세요).');
     if (job.buyer === 'andover') for (const k of new Set(job.lines.map(x => x.kind)))
       if (!BUNDLE_RE.test(k)) warnings.push(`${k}: 번들 품목이 아니라 1개 = 1 UNIT 으로 적었습니다. 확인하세요.`);
